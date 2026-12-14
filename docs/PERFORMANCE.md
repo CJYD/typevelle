@@ -11,3 +11,15 @@ in Resolve. This is export time, not playback throughput.
 No steady worker. CPU, memory, GPU, cache state, interactive latency, preview
 fps, playback impact and larger title counts unmeasured. Repeat with footage
 and controlled cache state per specification §37 before extrapolating.
+
+## Native workspace measurements
+
+Synthetic 600-second, 1,500-word Swift analysis measured 6.4–8.9 ms in two
+unoptimized test runs with repeated text, including segmentation and ranking.
+This is a microbenchmark. Real interviews need separate testing.
+Full preview initially consumed 83–99% CPU in ps samples. Separated clock
+updates from the editor model, skipped duplicate frame publications, used
+source-rate playback and enabled compiler optimization. Three one-second
+samples now showed 12.3, 12.9 and 13.7% with 165 MB RSS on a 23.976 timeline.
+Compact idle sample showed 0.0% CPU, 195 MB RSS. No GPU measurement yet.
+Independent 1080p MP4 render took 1.185 s in Resolve with Typevelle closed.

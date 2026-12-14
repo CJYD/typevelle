@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
         .windowResizability(.contentMinSize)
         .commands {
             CommandMenu("Studio") {
+                Button("Save Plan"){model.saveDrafts()}.keyboardShortcut("s")
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
                 Button("New Title"){model.manual()}.keyboardShortcut("n")
                 Button("Duplicate Title") {
@@ -91,6 +92,18 @@ struct SidePanel:View {
                     Text("Enabled audio").tag(0)
                     ForEach(model.context?.tracks ?? [],id:\.index){track in Text("A\(track.index)  \(track.name)").tag(track.index)}
                 }.labelsHidden().onChange(of:model.track){_,_ in model.run("read")}
+                HStack {
+                    Picker("Mode",selection:$model.editorial.mode) {
+                        ForEach(Editorial.modes,id:\.self){Text($0).tag($0)}
+                    }.labelsHidden()
+                    Button("Analyze"){model.analyze()}
+                }
+                DisclosureGroup("Analysis settings") {
+                    Stepper("\(model.editorial.density) per minute",value:$model.editorial.density,in:1...120)
+                    Stepper("Up to \(model.editorial.maxWords) words",value:$model.editorial.maxWords,in:1...25)
+                    Stepper("Gap \(model.editorial.gap,specifier:"%.2f") s",value:$model.editorial.gap,in:0...10,step:0.25)
+                    TextField("Priority terms, comma separated",text:$model.editorial.terms)
+                }
                 TextField("Search transcript",text:$model.search)
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:4) {
@@ -116,6 +129,19 @@ struct SidePanel:View {
                 Button("Center title") {model.selected.x=0.5;model.selected.y=0.5}
                 Button("Remove reference") {model.reference=nil}
                 Spacer()
+            } else if model.section=="Presets" {
+                TextField("Preset name",text:$model.presetName)
+                Button("Save selected style"){model.savePreset()}
+                Divider()
+                ScrollView {
+                    VStack(alignment:.leading,spacing:10) {
+                        ForEach(model.presets) {p in
+                            Button(p.name){model.apply(p)}
+                        }
+                    }
+                }
+                Text("Includes type, position and motion. Timing scales to the selected duration.")
+                    .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("Entrance").fontWeight(.semibold)
                 ForEach(Stage.kinds,id:\.self) { k in
@@ -143,8 +169,8 @@ struct Workspace:View {
                 Divider().frame(height:16)
                 SymbolButton("sidebar.left","Toggle sidebar"){model.side.toggle()}
                 Picker("Workspace",selection:$model.section) {
-                    ForEach(["Transcript","Design","Animations"],id:\.self){Text($0).tag($0)}
-                }.labelsHidden().pickerStyle(.segmented).frame(width:265)
+                    ForEach(["Transcript","Design","Animations","Presets"],id:\.self){Text($0).tag($0)}
+                }.labelsHidden().pickerStyle(.segmented).frame(width:320)
                     .onChange(of:model.section){_,_ in model.side=true}
             }
             Spacer()
@@ -194,12 +220,16 @@ struct Workspace:View {
             if model.compact {
                 StageCanvas(model:model).frame(height:180)
                 HStack {
+                    Button("Analyze"){model.analyze()}
                     SymbolButton("plus","Add title"){model.manual()}
                     Picker("Title",selection:Binding(get:{model.index},set:{model.select($0)})) {
                         ForEach(model.drafts.indices,id:\.self){i in Text(model.drafts[i].text).tag(i)}
                     }.labelsHidden()
                     SymbolButton(model.playing ? "pause":"play","Play"){model.playing.toggle()}
                 }.padding(8)
+                Menu("Presets") {
+                    ForEach(model.presets) {p in Button(p.name){model.apply(p)}}
+                }.disabled(model.presets.isEmpty).padding(.horizontal,12)
                 Inspector(model:model)
                 MotionStrip(model:model).frame(height:0).clipped().hidden()
             } else {
@@ -216,6 +246,9 @@ struct Workspace:View {
             Divider()
             footer
         }.font(.system(size:12)).controlSize(.small).background(Color.graphite)
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)){_ in model.saveDrafts()}
+            .onDisappear {model.saveDrafts()}
+            .onReceive(model.$drafts.debounce(for:.milliseconds(500),scheduler:RunLoop.main)){_ in model.saveDrafts()}
             .tint(Color.steel).sheet(isPresented:$model.review){Review(model:model)}
     }
 }

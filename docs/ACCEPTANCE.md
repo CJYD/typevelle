@@ -1,0 +1,23 @@
+# Live workflow · Studio 21.2.1.7
+
+Synthetic speech, 1920×1080 at 24000/1001. Launched Typevelle.app against
+the approved lab, source timeline Motion 1920x1080 72499. The app received
+15 native words and produced three suggestion groups in Captions mode.
+Approved two and linked a 12-frame dissolve. Applied Drift at 45° and dragged
+the first text to (0.42562,0.34389). Applied Georgia Italic to the second
+at (0.5,0.83). Saved Quiet italic. The draft, approvals and timings persisted
+across a rebuild. Tested live preview, review sheet and generation on a copy.
+The compact workspace retained the second title and typography.
+
+The review copy TYPEVELLE — Review 2d8322 contained V2 [86423,86480)
+and V3 [86468,86506). Verified all 95 local poses against the saved UI plan.
+Changed and restored StyledText. After closing Typevelle, exported five stills
+and a 1080p MP4 in Resolve. First bounds [394,346,1238,408), second
+[512,866,1406,946). At offsets 68,73,79 top and bottom luma peaks were
+255/0, 139/116 and 0/255. Saved, closed and reloaded the lab project. IDs
+and all pose values matched again and second text remained editable.
+
+Independent exit movement tested separately in the eight-motion portrait
+study. The reviewed pair uses opacity only during overlap. Additional
+acceptance coverage should exercise independent directional exit and exact
+timing edits from the app in the same job. No production use clearance.

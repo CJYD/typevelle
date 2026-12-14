@@ -50,9 +50,10 @@ struct Artwork: View {
     let item:Draft
     let w,h:Double
     let selected:Bool
+    let localFrame:Int
     @State private var origin:CGPoint?
     @State private var originalSize:Double?
-    var pose:Pose { Pose(item,model.selected.start+model.frame-item.start,w/h) }
+    var pose:Pose { Pose(item,localFrame,w/h) }
     func snap(_ value:Double,_ length:Double) -> Double {
         if model.snap && !NSEvent.modifierFlags.contains(.option) {
             for edge in [0.0,0.05,0.1,0.5,0.9,0.95,1.0] where abs(edge-value)*length<5 {return edge}
@@ -103,6 +104,11 @@ struct Artwork: View {
     }
 }
 struct StageCanvas:View {
+    @ObservedObject var clock:PreviewClock
+    init(model:Studio) {
+        self.model=model
+        self.clock=model.clock
+    }
     @ObservedObject var model:Studio
     @State private var panStart:CGSize?
     @FocusState private var focused:Bool
@@ -136,7 +142,7 @@ struct StageCanvas:View {
                 let at = model.selected.start+model.frame
                 let selected = item.id==model.selected.id
                 if selected || (item.approved && item.start<=at && at<item.stop) {
-                    Artwork(model:model,item:item,w:w,h:h,selected:selected)
+                    Artwork(model:model,item:item,w:w,h:h,selected:selected,localFrame:at-item.start)
                 }
             }
         }.frame(width:w,height:h).clipped()

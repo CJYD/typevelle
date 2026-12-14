@@ -30,12 +30,16 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Built and launched Typevelle.app. Native UI loaded the live square timeline and transcript through a private child process.
 - [x] 31 Implement positioning, inspector, snapping, safe areas and reference frame
   - Fetched a Resolve reference still, dragged to X 0.3822 Y 0.3564 and confirmed inspector readback and compact mode retention.
-- [ ] 40 Build animation timeline, timing handles, transitions and playback
+- [x] 40 Build animation timeline, timing handles, transitions and playback
+  - Timing handle adjustment, 12-frame paired crossfade and live local playback verified.
 
 ## Phases 5–6 · Editorial workflow
-- [ ] 50 Implement phrase ranking, density controls and reviewable plans
-- [ ] 60 Integrate Hybrid Graphite full and compact workspaces, shortcuts and accessibility
-- [ ] 61 Implement project state, preset validation, saving and migration
+- [x] 50 Implement phrase ranking, density controls and reviewable plans
+  - Ranked synthetic 10-minute transcript locally. Generated three live proposals and approved two in the app.
+- [x] 60 Integrate Hybrid Graphite full and compact workspaces, shortcuts and accessibility
+  - Full and compact UI, keyboard switching, AX controls and shared settings verified. Full assistive technology audit pending.
+- [x] 61 Implement project state, preset validation, saving and migration
+  - Four drafts and approvals survived relaunch. Saved Quiet italic locally. Tested schema migration and corrupt-style rejection.
 - [ ] 62 Run the full live acceptance workflow in specification §41
 
 ## Phases 7–9 · Library, performance and distribution

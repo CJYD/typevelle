@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bundle="../Typevelle.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources/typevelle"
-swiftc -swift-version 5 -parse-as-library desktop/*.swift -o "$bundle/Contents/MacOS/Typevelle"
+swiftc -O -swift-version 5 -parse-as-library desktop/*.swift -o "$bundle/Contents/MacOS/Typevelle"
 cp typevelle/*.py "$bundle/Contents/Resources/typevelle/"
 if test -f .local/lab.json; then
  python3 -c 'import json; print(json.load(open(".local/lab.json"))["project"])' > "$bundle/Contents/Resources/lab.id"

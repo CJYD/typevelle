@@ -50,3 +50,13 @@ the shared macOS workspace. Verified reference capture, canvas and timing
 drag and mode switch on the square lab. Build uses local Python 3.13 and
 ad hoc signing. No public distribution. Next connect title transitions,
 analysis, state storage and live generation review.
+
+## Phases 4–6 · Working desktop prototype
+
+Controls.swift, Editorial.swift, Storage.swift and Studio.swift now include
+timeline grips, fading pairs, rule-based analysis, drafts, local presets
+and compact mode. scripts/test.sh runs 24 Python tests and Swift checks.
+See ACCEPTANCE.md and PERFORMANCE.md for the actual UI-to-Resolve job,
+reopening and performance fix. Additional advanced workspace functions and
+public distribution remain open. Next complete directed exit acceptance,
+library work, benchmarks and local packaging.

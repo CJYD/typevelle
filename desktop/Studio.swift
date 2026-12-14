@@ -105,6 +105,10 @@ final class Bridge: @unchecked Sendable {
     }
 }
 
+@MainActor final class PreviewClock: ObservableObject {
+    @Published var frame = 0
+}
+
 @MainActor final class Studio: ObservableObject {
     @Published var context: Context?
     @Published var drafts = [Draft()]
@@ -114,7 +118,11 @@ final class Bridge: @unchecked Sendable {
     @Published var busy = false
     @Published var generating = false
     @Published var compact = false
-    @Published var frame = 0
+    let clock=PreviewClock()
+    var frame:Int {
+        get {clock.frame}
+        set {if clock.frame != newValue {clock.frame=newValue}}
+    }
     @Published var playing = false
     @Published var reference: NSImage?
     @Published var referenceFrame: Int?
@@ -129,7 +137,15 @@ final class Bridge: @unchecked Sendable {
     @Published var side = true
     @Published var inspector = true
     @Published var review = false
+    @Published var editorial=Editorial()
+    @Published var overlap=12
+    @Published var presets=[Preset]()
+    @Published var presetName=""
     var worker: Bridge?
+    init() {
+        let url=Store.folder.appendingPathComponent("Presets.json")
+        if let data=try? Data(contentsOf:url), let items=try? Store.library(data) {presets=items}
+    }
     var selected: Draft {
         get { drafts[index] }
         set { drafts[index] = newValue }
@@ -174,6 +190,8 @@ final class Bridge: @unchecked Sendable {
                 if op=="read" {
                     let next=try decoder.decode(Context.self,from:data)
                     let changed=next.token != context?.token
+                    if changed {saveDrafts()}
+                    let previousCues=context?.cues
                     context=next
                     if changed {
                         reference=nil; referenceFrame=nil
@@ -182,8 +200,14 @@ final class Bridge: @unchecked Sendable {
                         item.start=max(next.start,min(next.playhead,next.stop-96))
                         item.fit(max(4,min(96,next.stop-item.start)))
                         item.approved=false
-                        drafts=[item]; select(0)
+                        if let saved=Store.restore(next) {
+                            drafts=saved.drafts;editorial=saved.analysis;select(saved.selected)
+                            if let cues=saved.imported {context?.cues=cues}
+                        } else {
+                            drafts=[item]; select(0)
+                        }
                     }
+                    if !changed,let old=previousCues,["srt","vtt","json"].contains(old.first?.provider ?? "") {context?.cues=old}
                     status=next.warnings.first ?? (next.lab ? "Connected to the disposable lab" : "Read-only timeline")
                 } else if let b64=reply.image, let bytes=Data(base64Encoded:b64), let img=NSImage(data:bytes) {
                     reference=img; referenceFrame=reply.frame; status="Resolve still · frame \(reply.frame ?? 0)"

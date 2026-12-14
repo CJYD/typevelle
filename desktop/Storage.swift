@@ -1,0 +1,107 @@
+import Foundation
+
+struct Preset: Codable,Identifiable {
+    var id=UUID()
+    var name:String
+    var style:TypeStyle
+    var entrance,exit:Stage
+    var x,y:Double
+    var duration:Int
+    var safe:Bool {
+        !name.isEmpty && name.count<=100 && style.safe && (0...1).contains(x) && (0...1).contains(y)
+        && entrance.safe && exit.safe && entrance.last<=exit.first && exit.last<duration && duration<=36000
+    }
+}
+extension TypeStyle {
+    var safe:Bool {
+        !font.isEmpty && !face.isEmpty && font.count<=120 && face.count<=120 && color.count==3 &&
+        color.allSatisfy{(0...1).contains($0)} && (0.001...1).contains(size) && (0.1...3).contains(tracking)
+    }
+}
+extension Stage {
+    var safe:Bool {
+        Stage.kinds.contains(kind) && Stage.curves.contains(curve) && Stage.curves.contains(opacity_curve)
+        && (0...2).contains(distance) && angle.isFinite && first>=0 && first<last && last<36000
+    }
+}
+struct Archive:Codable {
+    var schema=1
+    var token:String
+    var drafts:[Draft]
+    var selected:Int
+    var analysis:Editorial
+    var imported:[Cue]?
+}
+struct Library:Codable {
+    var schema=2
+    var items:[Preset]
+}
+enum Store {
+    static var folder:URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("Typevelle",isDirectory:true)
+    }
+    static func save<T:Encodable>(_ value:T,_ name:String) throws {
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        let file=folder.appendingPathComponent(name)
+        try JSONEncoder().encode(value).write(to:file,options:.atomic)
+        try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
+    }
+    static func library(_ data:Data) throws -> [Preset] {
+        var library=try JSONDecoder().decode(Library.self,from:data)
+        if library.schema==1 {
+            for i in library.items.indices { library.items[i].y=1-library.items[i].y }
+            library.schema=2
+        }
+        guard library.schema==2,library.items.count<=500,Set(library.items.map(\.id)).count==library.items.count,
+              library.items.allSatisfy(\.safe) else {throw CocoaError(.fileReadCorruptFile)}
+        return library.items
+    }
+    static func restore(_ context:Context) -> Archive? {
+        let path=folder.appendingPathComponent(context.token+".json")
+        guard let data=try? Data(contentsOf:path),
+              let value=try? JSONDecoder().decode(Archive.self,from:data),
+              value.schema==1,value.token==context.token,value.drafts.indices.contains(value.selected),
+              Set(value.drafts.map(\.id)).count==value.drafts.count,
+              value.drafts.allSatisfy({$0.style.safe && $0.entrance.safe && $0.exit.safe &&
+                  $0.start>=0 && $0.start<100_000_000 && $0.stop>=0 && $0.stop<100_000_000}),
+              (1...120).contains(value.analysis.density), (0...10).contains(value.analysis.gap)
+        else {return nil}
+        return value
+    }
+}
+extension Studio {
+    func saveDrafts() {
+        guard let c=context else {return}
+        let imported = ["srt","vtt","json"].contains(c.cues.first?.provider ?? "") ? c.cues : nil
+        do {
+            try Store.save(Archive(token:c.token,drafts:drafts,selected:index,analysis:editorial,imported:imported),c.token+".json")
+        } catch {status="Could not save this plan locally."}
+    }
+    func savePreset() {
+        let d=selected
+        let preset=Preset(name:presetName.trimmingCharacters(in:.whitespaces),style:d.style,
+                          entrance:d.entrance,exit:d.exit,x:d.x,y:d.y,duration:d.duration)
+        guard preset.safe else {status="Check preset name, timings and style.";return}
+        do {
+            try Store.save(Library(items:presets+[preset]),"Presets.json")
+            presets.append(preset);presetName="";status="Saved locally"
+        } catch { status="Preset could not be saved" }
+    }
+    func apply(_ preset:Preset) {
+        let duration=selected.duration
+        guard duration>=4 else {status="Extend the draft first.";return}
+        func adjusted(_ stage:Stage)->Stage {
+            let ratio=Double(duration-1)/Double(preset.duration-1)
+            var result=stage
+            result.first=Int((Double(stage.first)*ratio).rounded())
+            result.last=Int((Double(stage.last)*ratio).rounded())
+            return result
+        }
+        var d=selected
+        d.style=preset.style;d.entrance=adjusted(preset.entrance);d.exit=adjusted(preset.exit)
+        d.x=preset.x;d.y=preset.y
+        guard d.valid else {status="Preset needs a longer title.";return}
+        selected=d;frame=d.entrance.last
+    }
+}

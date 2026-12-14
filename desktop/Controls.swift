@@ -158,6 +158,10 @@ struct Inspector:View {
                 StageControls(stage:title.entrance,label:"Entrance",compact:model.compact)
                 Divider()
                 StageControls(stage:title.exit,label:"Exit",compact:model.compact)
+                HStack {
+                    NumberBox("Overlap",$model.overlap)
+                    Button("Crossfade next") {model.dissolve()}
+                }
                 Button("Fit motion to duration") { model.selected.fit(model.selected.duration) }
                     .disabled(model.selected.duration<4)
             }.padding(14)
@@ -165,6 +169,11 @@ struct Inspector:View {
     }
 }
 struct MotionStrip:View {
+    @ObservedObject var clock:PreviewClock
+    init(model:Studio) {
+        self.model=model
+        self.clock=model.clock
+    }
     @ObservedObject var model:Studio
     @State private var initial:Int?
     var count:Int {max(1,model.selected.duration-1)}
@@ -215,8 +224,11 @@ struct MotionStrip:View {
                 guard model.playing else {return}
                 let begin=Date(), fps=model.context?.fps ?? 24, base=model.frame
                 while !Task.isCancelled && model.playing {
+                    if NSApp.isHidden || NSApp.windows.allSatisfy({!$0.occlusionState.contains(.visible)}) {
+                        model.playing=false;break
+                    }
                     model.frame=(base+Int(Date().timeIntervalSince(begin)*fps)) % (count+1)
-                    try? await Task.sleep(for:.milliseconds(16))
+                    try? await Task.sleep(for:.milliseconds(Int(1000/min(60,fps))))
                 }
             }
     }
