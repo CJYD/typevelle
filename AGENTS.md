@@ -12,3 +12,5 @@ Defer Hybrid Graphite UI until live validation. Preserve keyboard access,
 shared compact state and resolution-aware coordinates.
 Run unittest discovery and document live evidence separately from mocks.
 Update research, performance notes and roadmap with focused commits.
+
+Update TASKS.md with scripts/complete.py TASK EVIDENCE as each milestone passes.

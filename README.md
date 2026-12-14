@@ -36,3 +36,5 @@ by these commands. Blackmagic's installed scripting module is loaded at runtime.
 
 [Evidence](docs/RESOLVE_API_RESEARCH.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Performance](docs/PERFORMANCE.md) · [Next work](docs/ROADMAP.md)
+
+[Live task list](TASKS.md)

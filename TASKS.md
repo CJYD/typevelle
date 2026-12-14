@@ -1,0 +1,36 @@
+# Typevelle · live task list
+
+Checked tasks have evidence in tests or [the research log](docs/RESOLVE_API_RESEARCH.md).
+The first unchecked item is the current priority. [Full requirements](docs/SPECIFICATION.md)
+
+## Phase 0 · Feasibility
+- [x] 00 Connect to Studio and verify native transcript, trim and effective resolution
+- [x] 01 Render two editable Text+ titles and verify crossfade and persistence
+
+## Phase 1 · Integration
+- [ ] 10 Test linked A/V, split and repeated edits, disabled media and source offsets in Studio
+- [ ] 11 Implement typed discovery, timing guards and normalized dialogue mapping
+- [ ] 12 Verify timeline overrides, fractional rates, drop frame and nonzero source timecode
+- [ ] 13 Implement subtitle, SRT, VTT and timed JSON fallbacks and test populated tracks
+- [ ] 14 Verify safe track allocation, cancellation, failure recovery and owned-only removal
+
+## Phase 2 · Native motion
+- [ ] 20 Implement six motion primitives, independent timing, directions and easing
+- [ ] 21 Verify native type controls, mixed styling, crossfades and rendering across aspect ratios
+
+## Phases 3–4 · Editors
+- [ ] 30 Build native host, local bridge and resolution-aware composition canvas
+- [ ] 31 Implement positioning, inspector, snapping, safe areas and reference frame
+- [ ] 40 Build animation timeline, timing handles, transitions and playback
+
+## Phases 5–6 · Editorial workflow
+- [ ] 50 Implement phrase ranking, density controls and reviewable plans
+- [ ] 60 Integrate Hybrid Graphite full and compact workspaces, shortcuts and accessibility
+- [ ] 61 Implement project state, preset validation, saving and migration
+- [ ] 62 Run the full live acceptance workflow in specification §41
+
+## Phases 7–9 · Library, performance and distribution
+- [ ] 70 Expand typography, layouts, motion presets and keyframe controls
+- [ ] 80 Profile startup, idle, analysis, previews, generation and Resolve playback
+- [ ] 90 Build and test local packaging, install, uninstall and compatibility documentation
+- [ ] 91 Review public release readiness, signing, notarization, licensing and name clearance
