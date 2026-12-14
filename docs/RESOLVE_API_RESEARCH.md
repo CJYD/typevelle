@@ -89,3 +89,13 @@ mapped to 1810/3620, with offline and partial-word warnings. ResolveReader
 returned 14 words on the linked cuts including the intentional repeat.
 These checks verify metadata and mapping math, not sample-accurate lip sync.
 GetSpeed and duration checks cannot exclude every compensating speed ramp.
+
+## Subtitle fallback
+
+ImportMedia and AppendToTimeline accepted an original two-cue SRT on a fresh
+empty timeline. Both GetName strings and ranges [86424,86460), [86472,86520)
+matched local parsing. ResolveReader uses the first enabled subtitle track
+only when no native words survived. Never invokes subtitle creation.
+Standalone VTT and SRT keep segment precision. Word JSON accepts words at
+root or under segments, with text and numeric start/end seconds relative to
+the timeline beginning. No offset guessing. See tests/test_imports.py.

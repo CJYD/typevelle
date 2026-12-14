@@ -134,6 +134,7 @@ class ResolveReader:
         fps = rate(settings["timelineFrameRate"])
         tracks, cues, warnings = [], [], []
         media, transcripts = {}, {}
+        subtitles = {}
         for kind in ("audio", "video", "subtitle"):
             for index in range(1, t.GetTrackCount(kind)+1):
                 enabled = t.GetIsTrackEnabled(kind, index)
@@ -154,6 +155,9 @@ class ResolveReader:
                                 (item.GetSpeed() or {}).get("Percentage") if src else None,
                                 tuple(x.GetUniqueId() for x in item.GetLinkedItems() or []))
                     clips.append(clip)
+                    if kind == "subtitle" and enabled and clip.enabled and item.GetName().strip():
+                        subtitles.setdefault(index, []).append(
+                            Cue(item.GetName(), clip.start, clip.stop, "resolve-subtitle", "segment", clip.uid))
                     if not enabled or not clip.enabled or kind != "audio" or (
                             selected is not None and index not in selected):
                         continue
@@ -176,6 +180,10 @@ class ResolveReader:
                     cues.extend(words)
                 tracks.append(Track(kind, index, t.GetTrackName(kind, index), enabled,
                                     t.GetIsTrackLocked(kind, index), tuple(clips)))
+        if not cues and subtitles:
+            cues = subtitles[min(subtitles)]
+            if len(subtitles) > 1:
+                warnings.append("Using first enabled subtitle track")
         result = Timeline(ids[0], project.GetName(), ids[1], t.GetName(),
                           int(settings["timelineResolutionWidth"]), int(settings["timelineResolutionHeight"]),
                           settings["timelinePixelAspectRatio"], fps, settings["timelineDropFrameTimecode"] == "1",
