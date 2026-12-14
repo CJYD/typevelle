@@ -20,7 +20,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Verified V2/V3 allocation over linked cuts, cancellation after two writes, edit refusal, non-ripple removal and interruption recovery on a disposable duplicate.
 
 ## Phase 2 · Native motion
-- [ ] 20 Implement six motion primitives, independent timing, directions and easing
+- [x] 20 Implement six motion primitives, independent timing, directions and easing
+  - Eight native motions passed all 208 frame readbacks on a 1080×1920 timeline. 24 unit tests pass.
 - [ ] 21 Verify native type controls, mixed styling, crossfades and rendering across aspect ratios
 
 ## Phases 3–4 · Editors

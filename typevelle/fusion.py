@@ -28,3 +28,53 @@ def animate(clip, title: Title):
     finally:
         comp.Unlock()
     return node
+
+
+def compile_motion(clip, title):
+    """Compile validated motion into native numeric splines on Text+."""
+    from .animation import keyframes
+    comp = clip.GetFusionCompByIndex(1)
+    node = comp.GetToolList(False, "TextPlus")[1]
+    require(comp.GetAttrs()["COMPN_RenderEnd"] == title.stop-title.start-1, "Composition length")
+    aspect = node.Width[0]/node.Height[0]
+    keys = keyframes(title, aspect)
+    comp.Lock()
+    try:
+        node.StyledText = title.text
+        node.Font = title.style.font
+        node.Style = title.style.face
+        node.Red1, node.Green1, node.Blue1 = title.style.color
+        if len(keys["X"]) == len(keys["Y"]) == 1:
+            node.Center = {1: title.x, 2: title.y}
+        else:
+            require(node.AddModifier("Center", "XYPath"), "XYPath unavailable")
+            path = comp.GetToolList(False, "XYPath")[1]
+            for axis in ("X", "Y"):
+                for f, value in keys[axis].items():
+                    getattr(path, axis)[f] = value
+        for name, points in keys.items():
+            if name in ("X", "Y"):
+                continue
+            if len(points) == 1:
+                setattr(node, name, points[0])
+            else:
+                setattr(node, name, comp.BezierSpline())
+                for f, value in points.items():
+                    getattr(node, name)[f] = value
+    finally:
+        comp.Unlock()
+    require(node.StyledText[0] == title.text and node.Font[0] == title.style.font and
+            node.Style[0] == title.style.face, "Unsupported typeface or text")
+    return node
+
+
+def verify_motion(clip, title, full=False):
+    node = clip.GetFusionCompByIndex(1).GetToolList(False, "TextPlus")[1]
+    aspect = node.Width[0]/node.Height[0]
+    frames = range(title.stop-title.start) if full else {
+        0, title.entrance.first, title.entrance.last, title.exit.first, title.exit.last, title.stop-title.start-1}
+    for f in frames:
+        point = node.Center[f]
+        for key, expected in title.sample(f, aspect).items():
+            actual = point[1 if key == "X" else 2] if key in ("X", "Y") else node.GetInput(key, f)
+            require(actual is not None and abs(actual-expected) < .00001, f"Motion mismatch {key} at {f}")

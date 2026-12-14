@@ -118,3 +118,19 @@ identity. It cannot prove absence of all external effects or grade edits.
 Require explicit confirmation and use trusted local receipts only. No automatic
 rollback or retry. Refuse production writes. A failed insertion can leave a
 staged item or an empty track. Never delete by track name.
+
+## Motion and track safety
+
+Untrimmed 48 kHz speech exposed a subframe hazard at the nominal timeline
+end. Resolve split out an extra zero-integer-frame fragment 120 frames later.
+Inventory checks stopped the disposable test. Batch now temporarily locks
+unlocked audio and subtitle tracks, records lock state changes, checks
+inventory immediately after staging and restores those locks in finally.
+If target identity changes no further writes are allowed. Check the job
+journal and copied timeline before continuing. Fresh portrait test retained
+one audio item with its original unlocked state.
+
+Eight portrait 1080×1920 Text+ clips used fade, slide, drift, scale, pop,
+tracking, write-on and turn. Every one of 208 local frames matched planned
+X, Y, opacity, size, tracking, write-on and angle input values. Readback
+tolerance 1e-5. Native interpolation used between collinear samples.

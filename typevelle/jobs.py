@@ -128,11 +128,28 @@ class Batch:
     def run(self, titles, render, cancelled=lambda: False):
         require(not self.started, "Batch already attempted")
         self.started = True
+        locked = []
         try:
+            self.check()
+            for kind in ("audio", "subtitle"):
+                for lane in range(1, self.t.GetTrackCount(kind)+1):
+                    if not self.t.GetIsTrackLocked(kind, lane):
+                        guard(self.manager, self.ids)
+                        self.journal.log("protect", kind=kind, lane=lane)
+                        require(self.t.SetTrackLock(kind, lane, True), "Cannot protect dialogue")
+                        locked.append((kind, lane))
+                        require(self.t.GetIsTrackLocked(kind, lane), "Track lock not confirmed")
             return self._run(titles, render, cancelled)
         except Exception as exc:
             self.journal.log("stopped", verified=len(self.receipts), error=type(exc).__name__)
             raise
+
+        finally:
+            for kind, lane in reversed(locked):
+                guard(self.manager, self.ids)
+                require(self.t.SetTrackLock(kind, lane, False) and not self.t.GetIsTrackLocked(kind, lane),
+                        "Check track locks on copy")
+                self.journal.log("restored", kind=kind, lane=lane)
 
     def _run(self, titles, render, cancelled):
         t = self.t
@@ -173,6 +190,8 @@ class Batch:
             self.journal.log("staged", index=i, clip=uid)
             require(uid and uid not in self.expected and not clip.GetMediaPoolItem(), "Unexpected media")
             guard(self.manager, self.ids)
+            after = inventory(t)
+            require(after.pop(uid, None) and after == self.expected, "Collateral edit at staging")
             require(clip.SetEnd(tail+title.stop-title.start, False, False), "Trim failed")
             guard(self.manager, self.ids)
             require(not any(c.GetStart() < title.stop and c.GetEnd() > title.start

@@ -1,0 +1,128 @@
+"""Frame-local motion. Direction specifies travel in display space, up = 90°."""
+from dataclasses import dataclass, replace
+from math import cos, sin, radians, exp, isfinite, pi
+
+KINDS = ("none", "fade", "slide", "drift", "scale", "pop", "tracking", "write", "turn")
+CURVES = ("linear", "in", "out", "in-out", "cubic", "quartic", "exponential",
+          "smoothstep", "overshoot", "back", "spring")
+
+
+def ease(curve: str, u: float) -> float:
+    if u <= 0 or u >= 1:
+        return min(1., max(0., u))
+    return {
+        "linear": u, "in": u*u, "out": 1-(1-u)**2,
+        "in-out": 2*u*u if u < .5 else 1-2*(1-u)**2,
+        "cubic": 1-(1-u)**3, "quartic": 1-(1-u)**4,
+        "exponential": (1-2**(-10*u))/(1-2**-10),
+        "smoothstep": u*u*(3-2*u),
+        "overshoot": 1+(u-1)**2*(2.5*u-1),
+        "back": u*u*(2.5*u-1),
+        "spring": 1-exp(-7*u)*cos(3*pi*u)
+    }[curve]
+
+
+@dataclass(frozen=True)
+class Stage:
+    kind: str
+    first: int
+    last: int
+    angle: float = 90
+    distance: float = .06
+    curve: str = "smoothstep"
+    opacity_curve: str = "linear"
+
+    def __post_init__(self):
+        if (self.kind not in KINDS or self.curve not in CURVES or self.opacity_curve not in CURVES
+                or type(self.first) is not int or type(self.last) is not int
+                or not 0 <= self.first < self.last or not isfinite(self.angle)
+                or not 0 <= self.distance <= 2):
+            raise ValueError("Invalid stage")
+
+
+@dataclass(frozen=True)
+class Style:
+    font: str = "Open Sans"
+    face: str = "Semibold"
+    size: float = .05
+    color: tuple[float, float, float] = (1., 1., 1.)
+    tracking: float = 1.
+
+    def __post_init__(self):
+        if (not self.font.strip() or not self.face.strip() or not .001 <= self.size <= 1
+                or not .1 <= self.tracking <= 3 or len(self.color) != 3
+                or any(not 0 <= v <= 1 for v in self.color)):
+            raise ValueError("Invalid typography")
+
+
+@dataclass(frozen=True)
+class Composition:
+    text: str
+    start: int
+    stop: int
+    x: float
+    y: float
+    entrance: Stage
+    exit: Stage
+    style: Style = Style()
+
+    def __post_init__(self):
+        if (not self.text.strip() or len(self.text) > 2000 or type(self.start) is not int
+                or type(self.stop) is not int or self.start < 0
+                or not 0 <= self.x <= 1 or not 0 <= self.y <= 1
+                or not self.entrance.last <= self.exit.first < self.exit.last < self.stop-self.start):
+            raise ValueError("Check text, position and stage boundaries")
+
+    def sample(self, frame: int, aspect: float) -> dict[str, float]:
+        if not 0 <= frame < self.stop-self.start or not isfinite(aspect) or aspect <= 0:
+            raise ValueError("Frame or canvas outside composition")
+        incoming = frame <= self.entrance.last
+        stage = self.entrance if incoming else self.exit
+        kind = stage.kind
+        u = (frame-stage.first)/(stage.last-stage.first)
+        progress = ease(stage.curve, u)
+        amount = 1-progress if incoming else progress
+        alpha = ease(stage.opacity_curve, u)
+        if not incoming:
+            alpha = 1-alpha
+        distance = amount*stage.distance*(-1 if incoming else 1) if kind in ("slide", "drift") else 0
+        scale = {"scale": .32, "pop": .16}.get(kind, 0)
+        pop = .065*sin(pi*amount) if kind == "pop" else 0.
+        return dict(X=self.x+distance*cos(radians(stage.angle))/aspect,
+                    Y=self.y+distance*sin(radians(stage.angle)),
+                    Opacity1=1. if kind in ("none","slide","write") else max(0., min(1., alpha)),
+                    Size=self.style.size*(1-scale*amount+pop),
+                    CharacterSpacing=self.style.tracking+(.32*amount if kind == "tracking" else 0),
+                    End=max(0., min(1., 1-amount)) if kind == "write" else 1.,
+                    AngleZ=amount*(-8 if incoming else 8) if kind == "turn" else 0.)
+
+
+def crossfade(a: Composition, b: Composition, length: int) -> tuple[Composition, Composition]:
+    if length < 2 or a.start >= b.start or b.start+length >= b.stop:
+        raise ValueError("Invalid overlap")
+    offset = b.start-a.start
+    return (replace(a, stop=b.start+length, exit=Stage("fade", offset, offset+length-1)),
+            replace(b, entrance=Stage("fade", 0, length-1)))
+
+
+def keyframes(title: Composition, aspect: float) -> dict[str, dict[int, float]]:
+    """Remove collinear samples. Hold intervals require only boundary keys."""
+    a, b = title.entrance, title.exit
+    times = sorted({0, *range(a.first, a.last+1), *range(b.first, b.last+1), title.stop-title.start-1})
+    samples = [(f, title.sample(f, aspect)) for f in times]
+    result = {}
+    for key in samples[0][1]:
+        points = []
+        for f, values in samples:
+            v = values[key]
+            while len(points) >= 2:
+                i, x = points[-2]
+                j, y = points[-1]
+                if abs(y-(x+(v-x)*(j-i)/(f-i))) > 1e-10:
+                    break
+                points.pop()
+            points.append((f, v))
+        if len(points) == 2 and abs(points[0][1]-points[1][1]) < 1e-10:
+            points.pop()
+        result[key] = dict(points)
+    return result
