@@ -16,7 +16,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Live portrait override and 29.97/59.94 DF seeks verified. Drop labels round-tripped around all 1,440 minute boundaries.
 - [x] 13 Implement subtitle, SRT, VTT and timed JSON fallbacks and test populated tracks
   - Two live subtitle cues matched SRT exactly. SRT, standalone VTT and word JSON parser tests pass.
-- [ ] 14 Verify safe track allocation, cancellation, failure recovery and owned-only removal
+- [x] 14 Verify safe track allocation, cancellation, failure recovery and owned-only removal
+  - Verified V2/V3 allocation over linked cuts, cancellation after two writes, edit refusal, non-ripple removal and interruption recovery on a disposable duplicate.
 
 ## Phase 2 · Native motion
 - [ ] 20 Implement six motion primitives, independent timing, directions and easing

@@ -99,3 +99,22 @@ only when no native words survived. Never invokes subtitle creation.
 Standalone VTT and SRT keep segment precision. Word JSON accepts words at
 root or under segments, with text and numeric start/end seconds relative to
 the timeline beginning. No offset guessing. See tests/test_imports.py.
+
+## Writes on a duplicate
+
+DuplicateTimeline switched the active timeline. Batch staged Text+ at the
+exclusive tail above an unlocked linked edit and moved overlapping titles to
+new V2/V3 lanes. Eight underlying clip IDs, boundaries and enabled states
+were preserved. Cancellation stopped a three-item batch after two, reusing V4.
+Changed one StyledText manually through the SDK. Removal refused it and
+deleted only the unedited sibling with DeleteClips([clip], False). A separate
+injected interruption after one verified write produced a stopped entry.
+Explicitly removing that item restored the complete pre-job inventory.
+
+Fusion exports can change CurrentTime and CtrlWZoom on viewing. Exclude those
+display properties from the graph digest. Other differences fail closed.
+The digest also covers basic edit properties, markers, flags, fades and clip
+identity. It cannot prove absence of all external effects or grade edits.
+Require explicit confirmation and use trusted local receipts only. No automatic
+rollback or retry. Refuse production writes. A failed insertion can leave a
+staged item or an empty track. Never delete by track name.

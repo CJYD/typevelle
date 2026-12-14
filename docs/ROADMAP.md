@@ -27,3 +27,10 @@ See TASKS.md. Added discovery.py, drop-frame formatter, tests/test_discovery.py.
 12 tests passed plus live linked, mixed-rate, portrait settings and DF checks.
 Next verify subtitle fallback and ownership guards. Real camera material,
 speed ramps, nested media and sample-accurate sync remain unverified.
+
+## Phase 1 · Providers and writes
+
+imports.py, discovery.py, jobs.py and tests now cover subtitle fallback,
+word JSON, cancellation, inventory guards, signatures and removal. 19 tests
+pass. Live results and limitations in RESOLVE_API_RESEARCH.md. Next implement
+phase 2 native easing, independent directed motion and styling.
