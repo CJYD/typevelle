@@ -134,3 +134,9 @@ Eight portrait 1080×1920 Text+ clips used fade, slide, drift, scale, pop,
 tracking, write-on and turn. Every one of 208 local frames matched planned
 X, Y, opacity, size, tracking, write-on and angle input values. Readback
 tolerance 1e-5. Native interpolation used between collinear samples.
+
+Eight exported portrait stills contained visible glyphs. A separate
+1920×1080 pair used Open Sans Semibold with warm RGB (0.85,0.62,0.3)
+and Georgia Italic on independent editable layers. Inspected the actual
+Resolve still. A 1080×1080 crossfade produced top/bottom luma peaks of
+255/0, 127/127 and 0/255 at offsets 60,65,70. Font files are not bundled.

@@ -22,7 +22,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Phase 2 · Native motion
 - [x] 20 Implement six motion primitives, independent timing, directions and easing
   - Eight native motions passed all 208 frame readbacks on a 1080×1920 timeline. 24 unit tests pass.
-- [ ] 21 Verify native type controls, mixed styling, crossfades and rendering across aspect ratios
+- [x] 21 Verify native type controls, mixed styling, crossfades and rendering across aspect ratios
+  - Live 1080p mixed-font render, eight portrait stills and square 11-frame dissolve verified. Midpoint luma peaks 127/127.
 
 ## Phases 3–4 · Editors
 - [ ] 30 Build native host, local bridge and resolution-aware composition canvas

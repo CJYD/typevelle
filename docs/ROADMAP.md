@@ -34,3 +34,11 @@ imports.py, discovery.py, jobs.py and tests now cover subtitle fallback,
 word JSON, cancellation, inventory guards, signatures and removal. 19 tests
 pass. Live results and limitations in RESOLVE_API_RESEARCH.md. Next implement
 phase 2 native easing, independent directed motion and styling.
+
+## Phase 2 · Motion engine
+
+animation.py and fusion.py implement eight native primitives, eleven easing
+options, independent stages and mixed type via separate titles. 24 tests
+pass, live portrait, square and HD readbacks documented. jobs.py protects
+audio against a newly observed fractional tail split. Next build the
+native macOS host and bridge. Advanced character styling still pending.
