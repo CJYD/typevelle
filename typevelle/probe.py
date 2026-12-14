@@ -15,6 +15,25 @@ def connect():
     return app
 
 
+def dialogue_sources(timeline):
+    """Read audio only. Reuse source metadata across repeated cuts."""
+    cache = {}
+    for track in range(1, timeline.GetTrackCount("audio")+1):
+        if not timeline.GetIsTrackEnabled("audio", track):
+            continue
+        for clip in timeline.GetItemListInTrack("audio", track) or []:
+            source = clip.GetMediaPoolItem()
+            if not source:
+                continue
+            uid = source.GetUniqueId()
+            if uid not in cache:
+                cache[uid] = (source.GetClipProperty("FPS"), source.GetTranscription() or {})
+            fps, data = cache[uid]
+            yield dict(source_id=uid, fps=fps, track=track, source_in=clip.GetSourceStartFrame(),
+                       source_out=clip.GetSourceEndFrame(), record_in=clip.GetStart(),
+                       record_out=clip.GetEnd(), transcript=data)
+
+
 def inspect(app) -> dict:
     manager = app.GetProjectManager()
     project = manager.GetCurrentProject()
@@ -23,10 +42,14 @@ def inspect(app) -> dict:
                   state="no project")
     if not project:
         return result
+    if (project.GetTranscribeAudioStatus() or {}).get("JobStatus") in (
+            "Initializing", "Analyzing", "Cancelling"):
+        return dict(result, state="transcription busy")
     timeline = project.GetCurrentTimeline()
     result["state"] = "no timeline"
     if not timeline:
         return result
+    target = (project.GetUniqueId(), timeline.GetUniqueId())
     settings = timeline.GetSetting()
     result.update(state="ready", start=timeline.GetStartFrame(), end=timeline.GetEndFrame(),
                   origin=timeline.GetStartTimecode(), playhead=timeline.GetCurrentTimecode(),
@@ -44,6 +67,15 @@ def inspect(app) -> dict:
     if item:
         transcript = item.GetTranscription() or {}
         result["segments"] = len(transcript.get("segments", []))
+    sources = {x["source_id"]: x["transcript"] for x in dialogue_sources(timeline)}
+    result["audio_sources"] = len(sources)
+    result["source_words"] = sum(
+        word["text"].strip() != "(...)" for data in sources.values()
+        for seg in data.get("segments", []) for word in seg.get("words", []))
+    active = manager.GetCurrentProject()
+    current = active.GetCurrentTimeline() if active else None
+    if not current or (active.GetUniqueId(), current.GetUniqueId()) != target:
+        return dict(state="timeline changed")
     return result
 
 
