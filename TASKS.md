@@ -26,8 +26,10 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Live 1080p mixed-font render, eight portrait stills and square 11-frame dissolve verified. Midpoint luma peaks 127/127.
 
 ## Phases 3–4 · Editors
-- [ ] 30 Build native host, local bridge and resolution-aware composition canvas
-- [ ] 31 Implement positioning, inspector, snapping, safe areas and reference frame
+- [x] 30 Build native host, local bridge and resolution-aware composition canvas
+  - Built and launched Typevelle.app. Native UI loaded the live square timeline and transcript through a private child process.
+- [x] 31 Implement positioning, inspector, snapping, safe areas and reference frame
+  - Fetched a Resolve reference still, dragged to X 0.3822 Y 0.3564 and confirmed inspector readback and compact mode retention.
 - [ ] 40 Build animation timeline, timing handles, transitions and playback
 
 ## Phases 5–6 · Editorial workflow

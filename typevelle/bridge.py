@@ -1,0 +1,133 @@
+"""Short-lived local child. Fixed operation names and private JSON pipes."""
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+import base64
+
+from .animation import Composition, Stage, Style
+from .discovery import ResolveReader, identity, target
+from .fusion import compile_motion, verify_motion, require
+from .imports import parse
+from .jobs import Batch, Journal, guard, inventory
+from .motion import frames, timecode
+from .probe import connect
+
+ROOT = Path.home() / "Library/Application Support/Typevelle"
+
+
+def version(d):
+    data = asdict(d)
+    del data["playhead"]
+    return sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def payload(d, lab):
+    return dict(project=d.project_name, name=d.name, token=version(d),
+                key=sha256(f"{d.project_id}:{d.uid}".encode()).hexdigest(),
+                width=d.width, height=d.height, pixel=d.pixel_aspect,
+                fps=float(d.fps), drop=d.drop, start=d.start, stop=d.stop,
+                playhead=frames(d.playhead, d.fps), warnings=list(d.warnings), lab=lab,
+                tracks=[dict(index=t.index,name=t.name) for t in d.tracks if t.kind=="audio" and t.enabled],
+                cues=[asdict(x) for x in d.dialogue])
+
+
+def composition(row):
+    require(isinstance(row, dict), "Invalid plan")
+    style = Style(**row["style"])
+    return Composition(row["text"], row["start"], row["stop"], row["x"], 1-row["y"],
+                       Stage(**row["entrance"]), Stage(**row["exit"]), style)
+
+
+def reference(project):
+    with TemporaryDirectory() as temp:
+        full, proxy = Path(temp)/"still.png", Path(temp)/"proxy.jpg"
+        require(project.ExportCurrentFrameAsStill(str(full)), "Frame unavailable")
+        subprocess.run(["/usr/bin/sips", "-Z", "1536", "-s", "format", "jpeg", str(full),
+                        "--out", str(proxy)], check=True, stdout=subprocess.DEVNULL, timeout=20)
+        return base64.b64encode(proxy.read_bytes()).decode()
+
+
+def execute(request):
+    op = request["op"]
+    require(op in ("read","reference","seek","generate","import"), "Unknown request")
+    app = connect()
+    manager = app.GetProjectManager()
+    project, t = target(manager)
+    ids = project.GetUniqueId(), t.GetUniqueId()
+    track = request.get("track", 0)
+    require(type(track) is int and 0 <= track <= 4096, "Invalid track")
+    d = ResolveReader(app).read({track} if track else None)
+    guard(manager, ids)
+    require(ids == (d.project_id,d.uid), "Timeline changed")
+    binding = Path(__file__).parent.parent/"lab.id"
+    lab = (binding.is_file() and binding.read_text().strip() == d.project_id and
+           (manager.GetCurrentProjectLibrary() or {}).get("ProjectLibraryType") == "Local")
+    if op == "read":
+        return payload(d, lab)
+    require(request["token"] == version(d), "Timeline changed. Refresh before continuing")
+    if op == "import":
+        return dict(cues=[asdict(x) for x in parse(request["text"],request["kind"],d.fps,d.start,d.stop)])
+    if op == "reference":
+        image = reference(project)
+        guard(manager, ids)
+        return dict(image=image, frame=frames(t.GetCurrentTimecode(), d.fps))
+    if op == "seek":
+        f = request["frame"]
+        require(type(f) is int and d.start <= f < d.stop, "Outside timeline")
+        tc = timecode(f,d.fps,d.drop)
+        guard(manager, ids)
+        require(t.SetCurrentTimecode(tc) and t.GetCurrentTimecode()==tc, "Seek failed")
+        return dict(frame=f)
+    require(lab and request.get("confirmed") is True and not project.IsRenderingInProgress(),
+            "Only confirmed copies in the approved local lab are writable")
+    require(d.pixel_aspect=="square" and 1 <= len(request["titles"]) <= 300,
+            "Check pixel aspect and title count")
+    titles = [composition(x) for x in request["titles"]]
+    require(all(d.start <= q.start < q.stop <= d.stop and q.stop-q.start <= 36000 for q in titles),
+            "Check plan range")
+    require(app.OpenPage("edit"), "Open the Edit page")
+    guard(manager,ids)
+    require(version(ResolveReader(app).read({track} if track else None)) == version(d), "Stale plan")
+    guard(manager,ids)
+    name = "TYPEVELLE — Review " + uuid4().hex[:6]
+    copy = t.DuplicateTimeline(name)
+    require(copy and copy.GetUniqueId()!=d.uid, "Could not create review copy")
+    new_ids = d.project_id, copy.GetUniqueId()
+    guard(manager,new_ids)
+    require(sorted(inventory(copy).values())==sorted(inventory(t).values()), "Unexpected copy contents")
+    journal = Journal(ROOT/"Jobs")
+    batch = Batch(app,new_ids,journal)
+    def render(clip,title):
+        compile_motion(clip,title)
+        verify_motion(clip,title)
+    def cancel():
+        import select
+        return bool(select.select([sys.stdin], [], [], 0)[0]) and sys.stdin.readline().strip()=="cancel"
+    try:
+        completed = batch.run(titles,render,cancel)
+    except Exception as exc:
+        raise RuntimeError(f"Stopped on copy after {len(batch.receipts)} verified titles. Inspect {name} and {journal.path.name}") from exc
+    return dict(message=f"{'Created' if completed else 'Cancelled after'} {len(batch.receipts)} titles on {name}. Refresh to inspect.")
+
+
+def main():
+    try:
+        raw = sys.stdin.buffer.readline(12_000_001)
+        require(len(raw)<=12_000_000, "Request too large")
+        output = execute(json.loads(raw))
+    except RuntimeError as exc:
+        output = dict(error=str(exc))
+    except (ValueError,KeyError,TypeError,AttributeError,IndexError):
+        output = dict(error="Invalid plan, transcript or timeline metadata. Check timing and refresh.")
+    except Exception:
+        output = dict(error="Resolve operation failed. Check the active timeline before retrying.")
+    print(json.dumps(output,allow_nan=False))
+
+
+if __name__=="__main__":
+    main()

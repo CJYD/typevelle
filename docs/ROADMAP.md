@@ -42,3 +42,11 @@ options, independent stages and mixed type via separate titles. 24 tests
 pass, live portrait, square and HD readbacks documented. jobs.py protects
 audio against a newly observed fractional tail split. Next build the
 native macOS host and bridge. Advanced character styling still pending.
+
+## Phase 3 · Native workspace
+
+desktop/*.swift, scripts/build.sh and typevelle/bridge.py now build and run
+the shared macOS workspace. Verified reference capture, canvas and timing
+drag and mode switch on the square lab. Build uses local Python 3.13 and
+ad hoc signing. No public distribution. Next connect title transitions,
+analysis, state storage and live generation review.
