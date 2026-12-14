@@ -90,3 +90,17 @@ def plan(transcript: dict, edit: Edit) -> tuple[Title, Title]:
         raise ValueError("Fixture speech changed. Review transcript before generation.")
     return (Title(a, start, cut+12, .39, .63, (2, 15), (cut-start, cut-start+11)),
             Title(b, cut, cut+56, .62, .37, (0, 11), (0, 11), True))
+
+
+def timecode(frame: int, fps: Fraction, drop: bool = False) -> str:
+    if not drop:
+        return ndf(frame, fps)
+    if fps not in (rate("29.97"), rate("59.94")) or frame < 0:
+        raise ValueError("Invalid drop frame rate or position")
+    nominal = round(fps)
+    skip = nominal // 15
+    short = nominal*60 - skip
+    blocks, rest = divmod(frame, 10*short + skip)
+    skipped_minutes = 9*blocks + max(0, (rest-skip)//short)
+    label = ndf(frame + skipped_minutes*skip, fps)
+    return label[:8] + ";" + label[9:]

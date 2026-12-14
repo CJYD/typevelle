@@ -76,3 +76,16 @@ audio items. Source ranges [92,131), [40,92), [92,131), [131,195) mapped to
 record offsets 10, 55, 125 and 180 at 23.976. Disabling the fourth audio
 item left its video enabled. Read A1 only for dialogue. The timeline-level
 transcript was empty. All clip speeds reported Percentage 100.
+
+## Timeline overrides and drop frame
+
+SetSettings with useCustomSettings applied 1080×1920 but returned False on
+frame rate. A failed call can make partial changes. Verified 29.97 and 59.94
+DF using FCPXML ImportTimelineFromFile with setProjectSettings=False. Project
+remained at 23.976. Initial imported media references were offline. Explicitly
+appending the linked asset at 1800/3600 produced 120/240 record frames from
+source [40,136). Seek returned 00:01:00;02 and 00:01:00;04. First word
+mapped to 1810/3620, with offline and partial-word warnings. ResolveReader
+returned 14 words on the linked cuts including the intentional repeat.
+These checks verify metadata and mapping math, not sample-accurate lip sync.
+GetSpeed and duration checks cannot exclude every compensating speed ramp.

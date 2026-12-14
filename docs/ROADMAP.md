@@ -20,3 +20,10 @@
    motion, typography and resolution tests. Phases 3–6 canvas, key timing,
    analysis and Hybrid Graphite. Phases 7–9 library, profiling and distribution.
    Maintain specification §41 as the release acceptance workflow.
+
+## Phase 1 · Source mapping
+
+See TASKS.md. Added discovery.py, drop-frame formatter, tests/test_discovery.py.
+12 tests passed plus live linked, mixed-rate, portrait settings and DF checks.
+Next verify subtitle fallback and ownership guards. Real camera material,
+speed ramps, nested media and sample-accurate sync remain unverified.

@@ -10,8 +10,10 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Phase 1 · Integration
 - [x] 10 Test linked A/V, split and repeated edits, disabled media and source offsets in Studio
   - Studio returned four linked pairs. Disabling A1 item 4 left its video enabled. See the linked cuts study.
-- [ ] 11 Implement typed discovery, timing guards and normalized dialogue mapping
-- [ ] 12 Verify timeline overrides, fractional rates, drop frame and nonzero source timecode
+- [x] 11 Implement typed discovery, timing guards and normalized dialogue mapping
+  - ResolveReader returned 14 retained words from the three enabled linked cuts, including the deliberate repeat.
+- [x] 12 Verify timeline overrides, fractional rates, drop frame and nonzero source timecode
+  - Live portrait override and 29.97/59.94 DF seeks verified. Drop labels round-tripped around all 1,440 minute boundaries.
 - [ ] 13 Implement subtitle, SRT, VTT and timed JSON fallbacks and test populated tracks
 - [ ] 14 Verify safe track allocation, cancellation, failure recovery and owned-only removal
 
