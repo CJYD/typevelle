@@ -62,3 +62,17 @@ scratch edit split A1 into [86436,86447) and [86567,86759). Trimming the
 title did not repair audio. Locked A1 stayed intact. The repeat staged both
 titles at the tail with A1 locked and compared the complete clip ID/range map
 after each move. More track configurations must be tested before general use.
+
+## Linked cuts study
+
+Imported a local copy of the prior 1080p MP4 into the approved lab. Native
+ASR reported word timecodes starting at 01:00:02:00, relative to media TC
+01:00:00:00. GetSourceStartFrame instead returned zero-based offsets.
+GetSourceStartTime included the timecode origin. Subtract the media TC once
+from ASR labels before applying the frame trim.
+
+Four AppendToTimeline mappings produced four video items and four linked
+audio items. Source ranges [92,131), [40,92), [92,131), [131,195) mapped to
+record offsets 10, 55, 125 and 180 at 23.976. Disabling the fourth audio
+item left its video enabled. Read A1 only for dialogue. The timeline-level
+transcript was empty. All clip speeds reported Percentage 100.

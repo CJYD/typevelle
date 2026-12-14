@@ -8,7 +8,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 - [x] 01 Render two editable Text+ titles and verify crossfade and persistence
 
 ## Phase 1 · Integration
-- [ ] 10 Test linked A/V, split and repeated edits, disabled media and source offsets in Studio
+- [x] 10 Test linked A/V, split and repeated edits, disabled media and source offsets in Studio
+  - Studio returned four linked pairs. Disabling A1 item 4 left its video enabled. See the linked cuts study.
 - [ ] 11 Implement typed discovery, timing guards and normalized dialogue mapping
 - [ ] 12 Verify timeline overrides, fractional rates, drop frame and nonzero source timecode
 - [ ] 13 Implement subtitle, SRT, VTT and timed JSON fallbacks and test populated tracks
