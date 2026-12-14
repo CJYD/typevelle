@@ -51,6 +51,7 @@ struct Artwork: View {
     let w,h:Double
     let selected:Bool
     let localFrame:Int
+    var word:Int?=nil
     @State private var origin:CGPoint?
     @State private var originalSize:Double?
     var pose:Pose { Pose(item,localFrame,w/h) }
@@ -63,7 +64,14 @@ struct Artwork: View {
     var drag:some Gesture {
         DragGesture(minimumDistance:1).onChanged { v in
             guard selected else { return }
-            if origin == nil { origin=CGPoint(x:item.x,y:item.y) }
+            if let word,model.wordIndex==word, NSEvent.modifierFlags.contains(.shift) {
+                let layer=model.selected.layers[word]
+                if origin==nil {origin=CGPoint(x:layer.dx,y:layer.dy)}
+                model.selected.words?[word].dx=origin!.x+v.translation.width/w
+                model.selected.words?[word].dy=origin!.y+v.translation.height/h
+                return
+            }
+            if origin == nil { origin=CGPoint(x:model.selected.x,y:model.selected.y) }
             let o=origin!
             model.selected.x=snap(o.x+v.translation.width/w,w)
             model.selected.y=snap(o.y+v.translation.height/h,h)
@@ -74,14 +82,17 @@ struct Artwork: View {
             .contentShape(Rectangle().inset(by:-5))
             .gesture(DragGesture().onChanged { v in
                 if originalSize == nil { originalSize=item.style.size }
-                model.selected.style.size=min(0.45,max(0.005,originalSize!+v.translation.width/w*0.4))
+                let size=min(0.45,max(0.005,originalSize!+v.translation.width/w*0.4))
+                if let word {model.selected.words?[word].style.size=size}
+                else {model.selected.style.size=size}
             }.onEnded { _ in originalSize=nil })
             .accessibilityLabel("Resize title")
     }
     var body:some View {
         let p = pose
-        let fontSize = max(1,p.size*w*0.73)
-        let name = item.style.font.replacingOccurrences(of:" ",with:"") + (item.style.face=="Regular" ? "" : "-"+item.style.face)
+        let fontSize = max(1,p.size*w*0.59)
+        let face=item.style.face.replacingOccurrences(of:" ",with:"")
+        let name = item.style.font.replacingOccurrences(of:" ",with:"") + (face=="Regular" ? "" : "-"+face)
         Text(verbatim:p.text.isEmpty ? " " : p.text)
             .font(.custom(name,size:fontSize))
             .tracking((p.tracking-1)*fontSize*0.55)
@@ -89,16 +100,17 @@ struct Artwork: View {
             .multilineTextAlignment(.center).fixedSize()
             .opacity(p.opacity).padding(5)
             .overlay {
-                if selected && !model.playing {
+                if selected && (word==nil || word==model.wordIndex) && !model.playing {
                     Rectangle().stroke(Color.steel.opacity(0.85),lineWidth:1)
                 }
             }
             .contentShape(Rectangle()).gesture(drag)
             .onTapGesture {
+                if let word {model.wordIndex=word;return}
                 if let i=model.drafts.firstIndex(where:{$0.id==item.id}) { model.select(i) }
             }
             .overlay(alignment:.bottomTrailing) {
-                if selected && !model.playing { handle.offset(x:4,y:4) }
+                if selected && (word==nil || word==model.wordIndex) && !model.playing { handle.offset(x:4,y:4) }
             }
             .rotationEffect(.degrees(p.angle)).position(x:p.x*w,y:p.y*h)
     }
@@ -132,7 +144,7 @@ struct StageCanvas:View {
             if model.paths && !model.playing {
                 Path { line in
                     for f in [0,model.selected.entrance.last,model.selected.duration-1] {
-                        let p=Pose(model.selected,f,w/h)
+                        let p=Pose(model.resolved(model.selected),f,w/h)
                         let point=CGPoint(x:p.x*w,y:p.y*h)
                         if f==0 {line.move(to:point)} else {line.addLine(to:point)}
                     }
@@ -142,7 +154,14 @@ struct StageCanvas:View {
                 let at = model.selected.start+model.frame
                 let selected = item.id==model.selected.id
                 if selected || (item.approved && item.start<=at && at<item.stop) {
-                    Artwork(model:model,item:item,w:w,h:h,selected:selected,localFrame:at-item.start)
+                    let effective=model.resolved(item)
+                    if item.layers.isEmpty {
+                        Artwork(model:model,item:effective,w:w,h:h,selected:selected,localFrame:at-item.start)
+                    } else {
+                        ForEach(Array(item.layers.enumerated()),id:\.element.id) { i,layer in
+                            Artwork(model:model,item:effective.child(layer),w:w,h:h,selected:selected,localFrame:at-item.start,word:i)
+                        }
+                    }
                 }
             }
         }.frame(width:w,height:h).clipped()

@@ -40,7 +40,12 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Full and compact UI, keyboard switching, AX controls and shared settings verified. Full assistive technology audit pending.
 - [x] 61 Implement project state, preset validation, saving and migration
   - Four drafts and approvals survived relaunch. Saved Quiet italic locally. Tested schema migration and corrupt-style rejection.
-- [ ] 62 Run the full live acceptance workflow in specification §41
+- [x] 63 Review the latest Maciek Sulima video and verify word-by-word controls
+  - Reviewed Maciek Sulima’s opening 10 seconds and tutorial. Live White Stack edited individual text, size hierarchy and speech onset inside one clip per phrase.
+- [x] 64 Automatically carry exit travel into the following entrance with manual override
+  - The app calculated 285.217° between resting positions. The next entrance inherited the exit. Verified all layer frames and tested manual opt-out.
+- [x] 62 Run the full live acceptance workflow in specification §41
+  - Completed the live lab workflow over two passes. Both review copies rendered with the app closed and remained editable after project reload. See docs/ACCEPTANCE.md.
 
 ## Phases 7–9 · Library, performance and distribution
 - [ ] 70 Expand typography, layouts, motion presets and keyframe controls

@@ -111,18 +111,22 @@ struct Inspector:View {
     }
     var fontControls:some View {
         VStack(alignment:.leading,spacing:8) {
-            TextField("Title",text:title.text,axis:.vertical).lineLimit(1...5)
+            if model.selected.layers.isEmpty {
+                TextField("Title",text:title.text,axis:.vertical).lineLimit(1...5)
+            }
             HStack {
                 Picker("Font",selection:title.style.font) {
-                    ForEach(["Open Sans","Georgia","Helvetica Neue","Avenir Next","Times New Roman","Arial","Menlo"],id:\.self) {Text($0).tag($0)}
+                    ForEach(TypeStyle.families,id:\.self) {Text($0).tag($0)}
                 }.labelsHidden()
                 .onChange(of:model.selected.style.font) {_,font in
-                    model.selected.style.face=font=="Open Sans" ? "Semibold" : "Regular"
+                    if !TypeStyle.faces(font).contains(model.selected.style.face) {
+                        model.selected.style.face=font=="Open Sans" ? "Semibold" : "Regular"
+                    }
                 }
                 ColorPicker("Fill",selection:title.style.tint,supportsOpacity:false).labelsHidden()
             }
             Picker("Face",selection:title.style.face) {
-                ForEach(["Regular","Semibold","Bold","Italic","Bold Italic"],id:\.self){Text($0).tag($0)}
+                ForEach(TypeStyle.faces(model.selected.style.font),id:\.self){Text($0).tag($0)}
             }
             HStack {
                 Text("Size")
@@ -146,7 +150,8 @@ struct Inspector:View {
                     Spacer()
                     Toggle("Include",isOn:title.approved).toggleStyle(.checkbox)
                 }
-                fontControls
+                if model.selected.layers.isEmpty {fontControls}
+                WordInspector(model:model)
                 Divider()
                 Text("Position").fontWeight(.medium)
                 transform
@@ -155,13 +160,22 @@ struct Inspector:View {
                     Text("Check title length, position and motion ranges.").foregroundStyle(Color.amberInk)
                 }
                 Divider()
-                StageControls(stage:title.entrance,label:"Entrance",compact:model.compact)
+                Toggle("Follow previous exit",isOn:Binding(get:{model.selected.follows},set:{model.selected.followPrevious=$0}))
+                if model.resolved(model.selected).entrance != model.selected.entrance {
+                    Text("Linked entrance · \(model.resolved(model.selected).entrance.angle,specifier:"%.1f")°").foregroundStyle(Color.steel)
+                }
+                StageControls(stage:Binding(get:{model.resolved(model.selected).entrance},set:{ stage in
+                    let previous=model.resolved(model.selected).entrance
+                    if previous.angle != stage.angle || previous.kind != stage.kind {model.selected.followPrevious=false}
+                    model.selected.entrance=stage
+                }),label:"Entrance",compact:model.compact)
                 Divider()
                 StageControls(stage:title.exit,label:"Exit",compact:model.compact)
                 HStack {
                     NumberBox("Overlap",$model.overlap)
                     Button("Crossfade next") {model.dissolve()}
                 }
+                Button("Aim exit toward next title"){model.guideNext()}
                 Button("Fit motion to duration") { model.selected.fit(model.selected.duration) }
                     .disabled(model.selected.duration<4)
             }.padding(14)

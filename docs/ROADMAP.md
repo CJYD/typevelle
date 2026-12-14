@@ -60,3 +60,12 @@ See ACCEPTANCE.md and PERFORMANCE.md for the actual UI-to-Resolve job,
 reopening and performance fix. Additional advanced workspace functions and
 public distribution remain open. Next complete directed exit acceptance,
 library work, benchmarks and local packaging.
+
+## Reference-driven updates and acceptance
+
+desktop/Words.swift, Canvas.swift, Controls.swift, stack.py, bridge.py and
+fusion.py implement selective word layout and inherited motion. Live controls
+and renders verified in ACCEPTANCE.md. 26 Python tests plus Swift checks pass.
+A short stack uses one text layer per editable word inside a single clip.
+Default titles remain lightweight. Full performance profiling and installer
+work remain. See TASKS.md.

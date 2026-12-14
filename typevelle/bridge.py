@@ -11,7 +11,8 @@ import base64
 
 from .animation import Composition, Stage, Style
 from .discovery import ResolveReader, identity, target
-from .fusion import compile_motion, verify_motion, require
+from .fusion import compile_stack, require
+from .stack import pieces
 from .imports import parse
 from .jobs import Batch, Journal, guard, inventory
 from .motion import frames, timecode
@@ -88,6 +89,10 @@ def execute(request):
     require(d.pixel_aspect=="square" and 1 <= len(request["titles"]) <= 300,
             "Check pixel aspect and title count")
     titles = [composition(x) for x in request["titles"]]
+    layers = {id(q): pieces(q, row.get("words") or []) for q,row in zip(titles,request["titles"])}
+    fonts = app.Fusion().FontManager.GetFontList()
+    require(all(item.style.face in fonts.get(item.style.font,{}) for group in layers.values() for item in group),
+            "Missing font or face in Resolve. Choose another style.")
     require(all(d.start <= q.start < q.stop <= d.stop and q.stop-q.start <= 36000 for q in titles),
             "Check plan range")
     require(app.OpenPage("edit"), "Open the Edit page")
@@ -103,8 +108,7 @@ def execute(request):
     journal = Journal(ROOT/"Jobs")
     batch = Batch(app,new_ids,journal)
     def render(clip,title):
-        compile_motion(clip,title)
-        verify_motion(clip,title)
+        compile_stack(clip,layers[id(title)])
     def cancel():
         import select
         return bool(select.select([sys.stdin], [], [], 0)[0]) and sys.stdin.readline().strip()=="cancel"

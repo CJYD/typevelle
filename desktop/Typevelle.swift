@@ -73,7 +73,7 @@ struct SidePanel:View {
                                 Image(systemName:item.approved ? "checkmark.square.fill" : "square")
                             }.buttonStyle(.plain).accessibilityLabel("Include title")
                             VStack(alignment:.leading,spacing:3) {
-                                Text(verbatim:item.text).lineLimit(2)
+                                Text(verbatim:item.layers.isEmpty ? item.text : item.layers.map(\.text).joined(separator:" ")).lineLimit(2)
                                 Text("\(item.start)   ·   \(item.reason)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -261,7 +261,7 @@ struct Review:View {
             List(model.approved) { item in
                 HStack {
                     VStack(alignment:.leading) {
-                        Text(verbatim:item.text)
+                        Text(verbatim:item.layers.isEmpty ? item.text : item.layers.map(\.text).joined(separator:" "))
                         Text("\(item.precision)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()

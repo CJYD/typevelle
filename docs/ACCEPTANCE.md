@@ -21,3 +21,19 @@ Independent exit movement tested separately in the eight-motion portrait
 study. The reviewed pair uses opacity only during overlap. Additional
 acceptance coverage should exercise independent directional exit and exact
 timing edits from the app in the same job. No production use clearance.
+
+## Directed word stack follow-up
+
+On the same source, restored the two approvals. Tested word selection,
+changed emphasis to LIGHT and FRAME, changed the last label independently,
+adjusted exit start to local 45 and aimed the exit at the second position.
+The next entrance displayed 285.217472°. Confirmed the review sheet and
+generated copy Review cab257 from the app. Compact mode retained selected
+word, onset 26 and linked direction. Closed the app. Compared all 418 layer
+frames (4×57 + 5×38) against the saved plan, inspected renders at offsets
+60, 73 and 98, saved and reopened the lab project and repeated the comparison.
+Temporarily edited and restored a native word after reopening. A1 intact.
+The original mixed-font test and this directed variant together exercise
+the §41 workflow in the controlled lab. These are separate runs. The adjacent
+White Stack MP4 is a second layout study with the same two phrases and 315°
+travel. The exact reviewed app copy uses 285.217472°.

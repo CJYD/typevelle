@@ -1,0 +1,192 @@
+import SwiftUI
+
+struct WordLayer:Codable,Identifiable,Equatable {
+    var id=UUID()
+    var text:String
+    var dx,dy:Double
+    var onset:Int
+    var style:TypeStyle
+    var main:Bool
+}
+extension Draft {
+    mutating func recoverTiming(from cues:[Cue]) {
+        guard onsets==nil,precision=="word",!original.isEmpty,original==text,
+              let first=cues.firstIndex(where:{$0.start==start && $0.precision=="word"}) else {return}
+        let count=text.split(whereSeparator:{$0.isWhitespace}).count
+        let span=Array(cues.dropFirst(first).prefix(count))
+        guard span.count==count,span.allSatisfy({$0.group==span[0].group && $0.precision=="word"}),
+              span.map(\.text).joined(separator:" ")==original else {return}
+        onsets=span.map{$0.start-start}
+        if layers.count==count && layers.allSatisfy({$0.onset==0}) && span.last!.start-start<exit.first {
+            for i in span.indices {words?[i].onset=span[i].start-start}
+        }
+    }
+    var follows:Bool { followPrevious ?? true }
+    var layers:[WordLayer] { words ?? [] }
+    var stackValid:Bool {
+        layers.count<=12 && layers.allSatisfy {
+            !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+            (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy) &&
+            $0.onset>=0 && $0.onset<exit.first && $0.style.safe
+        }
+    }
+    func child(_ word:WordLayer)->Draft {
+        var d=self; d.words=nil; d.text=word.text; d.style=word.style
+        d.x+=word.dx;d.y+=word.dy
+        d.entrance.first=max(entrance.first,word.onset)
+        d.entrance.last=min(exit.first,d.entrance.first+entrance.last-entrance.first)
+        if word.onset>0 && ["none","slide"].contains(entrance.kind) {
+            d.entrance.kind=entrance.kind=="slide" ? "drift":"fade"
+        }
+        return d
+    }
+    func matching(_ previous:Draft?) -> Draft {
+        guard follows,let out=previous?.exit,["drift","slide"].contains(out.kind),out.distance>0 else {return self}
+        var result=self
+        if !["drift","slide"].contains(entrance.kind) {result.entrance.kind="drift"}
+        result.entrance.angle=out.angle
+        return result
+    }
+}
+struct WordLayout {
+    static func build(_ d:Draft, hero:Int, aspect:Double, offsets:[Int]) -> [WordLayer] {
+        let tokens=d.text.split(whereSeparator:{$0.isWhitespace}).map { s -> String in
+            let clean=s.trimmingCharacters(in:CharacterSet(charactersIn:",.!?;:"))
+            return clean.isEmpty ? String(s) : clean.uppercased()
+        }
+        guard tokens.indices.contains(hero),tokens.count<=12 else {return []}
+        let font=NSFont(name:"AvenirNext-Heavy",size:1000) ?? NSFont.systemFont(ofSize:1000,weight:.heavy)
+        let widths=tokens.map { ($0 as NSString).size(withAttributes:[.font:font]).width/1000*0.59 }
+        let target=min(0.68,0.235*sqrt(1.778/aspect))
+        let heroSize=min(0.195/aspect*1.25,target/max(0.1,widths[hero]))
+        let mainWidth=widths[hero]*heroSize
+        var result=tokens.enumerated().map { i,token in
+            WordLayer(text:token,dx:0,dy:0,onset:offsets.indices.contains(i) ? offsets[i] : 0,
+                      style:TypeStyle(font:"Avenir Next",face:"Heavy",size:heroSize), main:i==hero)
+        }
+        for before in [true,false] {
+            let row=before ? Array(0..<hero) : Array((hero+1)..<tokens.count)
+            if row.isEmpty {continue}
+            let units=row.reduce(0.0){$0+widths[$1]}+0.17*Double(row.count-1)
+            let size=min(heroSize*0.47,target/units)
+            var left=before ? -mainWidth/2 : mainWidth/2-units*size
+            for i in row {
+                result[i].style.size=size
+                result[i].dx=left+widths[i]*size/2
+                result[i].dy=(before ? -1.0:1.0)*(0.226*(heroSize+size)+0.002)*aspect
+                left+=(widths[i]+0.17)*size
+            }
+        }
+        return result
+    }
+}
+extension Studio {
+    func resolved(_ d:Draft)->Draft {
+        let prev=drafts.filter{$0.approved && $0.start<d.start}.max{$0.start<$1.start}
+        return d.matching(prev)
+    }
+    func stack(hero:Int?=nil) {
+        let tokens=selected.text.split(whereSeparator:{$0.isWhitespace})
+        guard tokens.count>0 && tokens.count<=12,selected.duration>=6 else {
+            status="Choose 1–12 words and at least six frames.";return
+        }
+        let focus=hero ?? tokens.indices.max(by:{tokens[$0].count<tokens[$1].count}) ?? 0
+        var d=selected
+        d.recoverTiming(from:context?.cues ?? [])
+        let timing=d.onsets ?? []
+        let synced=timing.count==tokens.count && d.precision=="word" && d.original==d.text
+        let offsets=synced ? timing : Array(repeating:0,count:tokens.count)
+        let last=offsets.max() ?? 0
+        guard last+2<d.duration else {status="Extend the clip so its final word can enter.";return}
+        if d.words==nil {
+            d.entrance=Stage(kind:"drift",first:0,last:min(5,d.duration-3),angle:90,distance:0.045,curve:"cubic")
+            d.exit=Stage(kind:"drift",first:max(last+1,d.entrance.last,d.duration-7),last:d.duration-1,angle:90,distance:0.105,curve:"in")
+        }
+        var rows=WordLayout.build(d,hero:focus,aspect:context?.aspect ?? 16/9.0,offsets:offsets)
+        if rows.count==d.layers.count {
+            for i in rows.indices {
+                let old=d.layers[i]
+                rows[i].id=old.id;rows[i].onset=old.onset;rows[i].text=old.text
+                let size=rows[i].style.size;rows[i].style=old.style;rows[i].style.size=size
+            }
+        }
+        d.words=rows
+        selected=d;wordIndex=focus;frame=max(d.entrance.last,d.exit.first-1)
+        status=synced ? "Word starts follow the source dialogue" : "Shared entrance · set individual starts manually"
+    }
+    func guideNext() {
+        guard let i=drafts.indices.filter({drafts[$0].approved && drafts[$0].start>selected.start})
+                .min(by:{drafts[$0].start<drafts[$1].start}) else {status="Include a later title first.";return}
+        let dx=(drafts[i].x-selected.x)*(context?.aspect ?? 1)
+        let dy=selected.y-drafts[i].y
+        guard hypot(dx,dy)>0.001 else {status="Set different resting positions first.";return}
+        selected.exit.kind="drift"
+        selected.exit.angle=(atan2(dy,dx)*180 / .pi+360).truncatingRemainder(dividingBy:360)
+        selected.approved=true
+        drafts[i].followPrevious=true
+        status="Exit aims at the next title. Its entrance follows."
+    }
+    func wordBinding(_ i:Int)->Binding<WordLayer> {
+        let backup=selected.layers[i]
+        return Binding(get:{ self.selected.layers.indices.contains(i) ? self.selected.layers[i]:backup },set:{value in
+            guard self.selected.layers.indices.contains(i) else {return}
+            self.selected.words?[i]=value
+        })
+    }
+}
+struct WordInspector:View {
+    @ObservedObject var model:Studio
+    var body:some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Button("White stack"){model.stack()}.help("Build short all-caps layers. Drag the stack, or Shift-drag the selected word.")
+                if !model.selected.layers.isEmpty {
+                    Button("Whole title"){model.selected.words=nil}
+                }
+            }
+            if !model.selected.layers.isEmpty {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(Array(model.selected.layers.enumerated()),id:\.element.id) {i,w in
+                            Button(w.text){model.wordIndex=i}.foregroundStyle(i==model.wordIndex ? Color.steel:.primary)
+                        }
+                    }
+                }
+                if model.selected.layers.indices.contains(model.wordIndex) {
+                    let word=model.wordBinding(model.wordIndex)
+                    HStack {
+                        TextField("Word",text:word.text)
+                        ColorPicker("Word fill",selection:word.style.tint,supportsOpacity:false).labelsHidden()
+                        Button("Emphasize"){model.stack(hero:model.wordIndex)}
+                    }
+                    HStack {
+                        Picker("Word font",selection:word.style.font) {
+                            ForEach(TypeStyle.families,id:\.self){Text($0).tag($0)}
+                        }.labelsHidden().onChange(of:word.wrappedValue.style.font){_,font in
+                            if !TypeStyle.faces(font).contains(word.wrappedValue.style.face) {
+                                word.wrappedValue.style.face="Regular"
+                            }
+                        }
+                        Picker("Word face",selection:word.style.face) {
+                            ForEach(TypeStyle.faces(word.wrappedValue.style.font),id:\.self){Text($0).tag($0)}
+                        }.labelsHidden()
+                    }
+                    HStack {
+                        Text("Size");Slider(value:word.style.size,in:0.005...0.42)
+                        NumberBox("Start",word.onset)
+                    }
+                    HStack {
+                        Text("ΔX");TextField("Word X",value:word.dx,format:.number.precision(.fractionLength(4)))
+                        Text("ΔY");TextField("Word Y",value:word.dy,format:.number.precision(.fractionLength(4)))
+                    }
+                }
+            }
+        }
+    }
+}
+extension TypeStyle {
+    static let families=["Open Sans","Georgia","Helvetica Neue","Avenir Next","Times New Roman","Arial","Menlo"]
+    static func faces(_ font:String)->[String] {
+        ["Regular","Italic","Bold","Bold Italic"] + (font=="Open Sans" ? ["Semibold","Extrabold"] : font=="Avenir Next" ? ["Heavy","Demi Bold"] : [])
+    }
+}

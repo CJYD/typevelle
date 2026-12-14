@@ -59,6 +59,7 @@ struct Editorial: Codable {
             let length=min(end-q.start,max(4,last.stop-first.start))
             guard length>=4 else {continue}
             q.fit(length)
+            q.onsets=chunk.map{$0.start-first.start}
             q.original=text;q.text=text;q.reason=reason;q.precision=first.precision
             q.approved=false
             q.style.size=min(0.085,1.55/Double(max(1,text.count)))

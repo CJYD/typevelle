@@ -30,11 +30,12 @@ def animate(clip, title: Title):
     return node
 
 
-def compile_motion(clip, title):
+def compile_motion(clip, title, node=None):
     """Compile validated motion into native numeric splines on Text+."""
     from .animation import keyframes
     comp = clip.GetFusionCompByIndex(1)
-    node = comp.GetToolList(False, "TextPlus")[1]
+    if node is None:
+        node = comp.GetToolList(False, "TextPlus")[1]
     require(comp.GetAttrs()["COMPN_RenderEnd"] == title.stop-title.start-1, "Composition length")
     aspect = node.Width[0]/node.Height[0]
     keys = keyframes(title, aspect)
@@ -48,7 +49,7 @@ def compile_motion(clip, title):
             node.Center = {1: title.x, 2: title.y}
         else:
             require(node.AddModifier("Center", "XYPath"), "XYPath unavailable")
-            path = comp.GetToolList(False, "XYPath")[1]
+            path = node.Center.GetConnectedOutput().GetTool()
             for axis in ("X", "Y"):
                 for f, value in keys[axis].items():
                     getattr(path, axis)[f] = value
@@ -68,8 +69,9 @@ def compile_motion(clip, title):
     return node
 
 
-def verify_motion(clip, title, full=False):
-    node = clip.GetFusionCompByIndex(1).GetToolList(False, "TextPlus")[1]
+def verify_motion(clip, title, full=False, node=None):
+    if node is None:
+        node = clip.GetFusionCompByIndex(1).GetToolList(False, "TextPlus")[1]
     aspect = node.Width[0]/node.Height[0]
     frames = range(title.stop-title.start) if full else {
         0, title.entrance.first, title.entrance.last, title.exit.first, title.exit.last, title.stop-title.start-1}
@@ -78,3 +80,31 @@ def verify_motion(clip, title, full=False):
         for key, expected in title.sample(f, aspect).items():
             actual = point[1 if key == "X" else 2] if key in ("X", "Y") else node.GetInput(key, f)
             require(actual is not None and abs(actual-expected) < .00001, f"Motion mismatch {key} at {f}")
+
+
+def compile_stack(clip, layers, full=False):
+    """Merge transparent native text elements into a single title output."""
+    comp = clip.GetFusionCompByIndex(1)
+    current = comp.GetToolList(False, "TextPlus")[1]
+    output = comp.GetToolList(False, "MediaOut")[1]
+    nodes = []
+    for index, piece in enumerate(layers):
+        if index:
+            node = comp.AddTool("TextPlus", index*2, -2)
+            require(node, "Unable to create text layer")
+            node.UseFrameFormatSettings = 1
+        else:
+            node = current
+        compile_motion(clip, piece, node)
+        verify_motion(clip, piece, full, node)
+        nodes.append(node)
+        if index:
+            merge = comp.AddTool("Merge", index*2, 0)
+            require(merge, "Unable to merge text layers")
+            merge.Background = current.Output
+            merge.Foreground = node.Output
+            current = merge
+    if len(nodes)>1:
+        output.Input = current.Output
+        require(output.Input.GetConnectedOutput().GetTool().Name == current.Name, "Output unavailable")
+    return nodes

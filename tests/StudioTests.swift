@@ -28,6 +28,25 @@ import Foundation
         var invalid=p;invalid.style.color=[]
         let corrupt=try JSONEncoder().encode(Library(items:[invalid]))
         precondition((try? Store.library(corrupt))==nil)
+        a.exit=Stage(kind:"drift",first:80,last:95,angle:225)
+        b.entrance.angle=0
+        precondition(b.matching(a).entrance.angle==225)
+        b.followPrevious=false
+        precondition(b.matching(a).entrance.angle==0)
+        a.text="The light changes everything"
+        let rows=WordLayout.build(a,hero:1,aspect:16/9,offsets:[0,2,10,24])
+        precondition(rows.count==4 && rows[1].main && rows[1].style.size>rows[0].style.size)
+        precondition(rows[2].dx<rows[3].dx && rows[3].onset==24)
+        if CommandLine.arguments.contains("--fixture") {
+            a.start=86423;a.stop=86480;a.x=0.28;a.y=0.35;a.words=rows
+            a.entrance=Stage(kind:"drift",first:0,last:5,angle:0,distance:0.04,curve:"cubic")
+            a.exit=Stage(kind:"drift",first:45,last:56,angle:315,distance:0.11,curve:"in")
+            b.text="Every frame tells a story";b.x=0.72;b.y=0.65;b.start=86468;b.stop=86523
+            b.entrance=Stage(kind:"drift",first:0,last:5);b.followPrevious=true
+            b.exit=Stage(kind:"drift",first:43,last:54,angle:90,distance:0.11,curve:"in")
+            b.words=WordLayout.build(b,hero:1,aspect:16/9,offsets:[0,7,16,24,26])
+            print(String(decoding:try JSONEncoder().encode([a,b.matching(a)]),as:UTF8.self))
+        }
         print("Swift checks passed")
     }
 }

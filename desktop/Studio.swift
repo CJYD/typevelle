@@ -54,10 +54,13 @@ struct Draft: Codable, Identifiable, Equatable {
     var style = TypeStyle()
     var entrance = Stage(kind:"drift",first:0,last:14)
     var exit = Stage(kind:"fade",first:80,last:95)
+    var words:[WordLayer]?
+    var onsets:[Int]?
+    var followPrevious:Bool?
     var original = "", reason = "Manual", precision = "manual", approved = true
     var duration: Int { stop-start }
     var valid: Bool {
-        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
+        stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
         entrance.first >= 0 && entrance.first < entrance.last && entrance.last <= exit.first &&
         exit.first < exit.last && exit.last < duration && (0...1).contains(x) && (0...1).contains(y)
     }
@@ -138,6 +141,7 @@ final class Bridge: @unchecked Sendable {
     @Published var inspector = true
     @Published var review = false
     @Published var editorial=Editorial()
+    @Published var wordIndex=0
     @Published var overlap=12
     @Published var presets=[Preset]()
     @Published var presetName=""
@@ -150,10 +154,10 @@ final class Bridge: @unchecked Sendable {
         get { drafts[index] }
         set { drafts[index] = newValue }
     }
-    var approved: [Draft] { drafts.filter(\.approved) }
+    var approved: [Draft] { drafts.filter(\.approved).map {resolved($0)} }
     func select(_ i: Int) {
         guard drafts.indices.contains(i) else { return }
-        playing = false; index = i; frame = drafts[i].entrance.last
+        playing = false; wordIndex=0; index = i; frame = drafts[i].layers.isEmpty ? drafts[i].entrance.last : max(0,drafts[i].exit.first-1)
     }
     func manual(_ cue: Cue? = nil) {
         let lo = context?.start ?? 0, hi = context?.stop ?? 100000
@@ -201,7 +205,13 @@ final class Bridge: @unchecked Sendable {
                         item.fit(max(4,min(96,next.stop-item.start)))
                         item.approved=false
                         if let saved=Store.restore(next) {
-                            drafts=saved.drafts;editorial=saved.analysis;select(saved.selected)
+                            drafts=saved.drafts.map { old in
+                                var item=old
+                                item.recoverTiming(from:saved.imported ?? next.cues)
+                                return item
+                            }
+                            editorial=saved.analysis;select(saved.selected)
+                            if !selected.layers.isEmpty { frame=max(0,selected.exit.first-1) }
                             if let cues=saved.imported {context?.cues=cues}
                         } else {
                             drafts=[item]; select(0)

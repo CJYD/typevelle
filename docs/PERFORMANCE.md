@@ -23,3 +23,8 @@ source-rate playback and enabled compiler optimization. Three one-second
 samples now showed 12.3, 12.9 and 13.7% with 165 MB RSS on a 23.976 timeline.
 Compact idle sample showed 0.0% CPU, 195 MB RSS. No GPU measurement yet.
 Independent 1080p MP4 render took 1.185 s in Resolve with Typevelle closed.
+
+30 sequential native Fade titles took 15.048 s at 1080p, slightly above
+the 15 s target. Fresh disposable timeline with a tail audio fixture. This
+includes preflight, inventory comparisons, journaling, signature capture
+and boundary verification. No background footage during title intervals.
