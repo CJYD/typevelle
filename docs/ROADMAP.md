@@ -1,0 +1,22 @@
+# Typevelle roadmap
+
+## 2026-12-14 · Phase 0 live milestones
+
+- Read-only SDK probe, source transcription and trimmed placement proven on
+  local synthetic audio. See typevelle/probe.py and motion.py.
+- One native editable title and overlapping pair proven in Studio. See
+  fusion.py, demo.py, tests/test_motion.py and RESOLVE_API_RESEARCH.md.
+- Nine tests pass. Reopened lab verified. Two-title warm run 0.607 s.
+  ADR 001 provisional. Unlocked insertion can ripple audio. No production use.
+
+## Next session
+
+1. Expand the disposable matrix to linked video/audio, nonzero source TC,
+   split/repeated cuts, disabled items, populated subtitles, timeline overrides,
+   29.97 DF and 59.94. Reject ambiguous retimes and nested edits.
+2. Verify selection and track targeting, guards, cancellation and partial
+   failures. Prove safe generated-only removal with manual edit protection.
+3. Phase 1 adapter protocols and normalized providers. Phase 2 expand native
+   motion, typography and resolution tests. Phases 3–6 canvas, key timing,
+   analysis and Hybrid Graphite. Phases 7–9 library, profiling and distribution.
+   Maintain specification §41 as the release acceptance workflow.
