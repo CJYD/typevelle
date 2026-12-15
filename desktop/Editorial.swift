@@ -9,10 +9,26 @@ struct Editorial: Codable {
     var terms = ""
     var lines:Int?
     var highlight:Bool?
+    var lower,upper,minimum,maximum:Int?
+    var intensity:Double?
+    var limitsValid:Bool {
+        let lo=minimum ?? 4,hi=maximum ?? 36000
+        return (4...36000).contains(lo) && (lo...36000).contains(hi) &&
+          (lower ?? 0)<(upper ?? 100000000) && (0...2).contains(intensity ?? 1)
+    }
+    func wrapped(_ tokens:[String])->String {
+        let count=min(tokens.count,max(1,min(4,lines ?? 1)))
+        guard count>1 else {return tokens.joined(separator:" ")}
+        return (0..<count).map { i in
+            let a=i*tokens.count/count,b=(i+1)*tokens.count/count
+            return tokens[a..<b].joined(separator:" ")
+        }.joined(separator:"\n")
+    }
     func phrases(_ cues:[Cue],fps:Double) -> [[Cue]] {
         var result=[[Cue]](), group=[Cue]()
         for cue in cues {
-            if let last=group.last, group.count >= maxWords || last.group != cue.group ||
+            if let last=group.last, group.count >= (mode=="Captions" && highlight==true ? min(12,maxWords):maxWords) ||
+                cue.stop-(group.first?.start ?? cue.start) > (maximum ?? 36000) || last.group != cue.group ||
                 Double(cue.start-last.stop)>fps*0.45 || cue.precision != "word" ||
                 last.text.last.map({".!?,;:".contains($0)}) == true {
                 result.append(group);group=[]
@@ -46,7 +62,10 @@ struct Editorial: Codable {
         return (score,reason)
     }
     func suggestions(_ cues:[Cue],fps:Double,end:Int) -> [Draft] {
-        guard mode != "Manual", !cues.isEmpty, fps>0 else {return []}
+        guard mode != "Manual", limitsValid, fps>0 else {return []}
+        let end=min(end,upper ?? end)
+        let cues=cues.filter{$0.start >= (lower ?? 0) && $0.stop<=end}
+        guard !cues.isEmpty else {return []}
         var candidates=[(Int,Draft)](), seen=[String:Int](), previous=""
         for chunk in phrases(cues,fps:fps) {
             guard let first=chunk.first,let last=chunk.last else {continue}
@@ -58,12 +77,13 @@ struct Editorial: Codable {
             seen[key]=repeatCount+1
             var q=Draft()
             q.start=first.start
-            let length=min(end-q.start,max(4,last.stop-first.start))
-            guard length>=4 else {continue}
+            let length=min(end-q.start,max(minimum ?? 4,last.stop-first.start))
+            guard length>=(minimum ?? 4),length<=(maximum ?? 36000) else {continue}
             q.fit(length)
             q.sourceCues=chunk;q.ruleScore=score-30*repeatCount
             q.onsets=chunk.map{$0.start-first.start}
-            q.original=text;q.text=text;q.reason=reason;q.precision=first.precision
+            q.entrance.distance *= intensity ?? 1;q.exit.distance *= intensity ?? 1
+            q.original=text;q.text=wrapped(chunk.map(\.text));q.reason=reason;q.precision=first.precision
             q.approved=false
             q.style.size=min(0.085,1.55/Double(max(1,text.count)))
             if mode=="Captions" {q.y=0.83;q.entrance.kind="fade"}
@@ -86,8 +106,24 @@ struct Editorial: Codable {
 }
 
 extension Studio {
+    func manualRange() {
+        guard let c=context else {return}
+        let lo=editorial.lower ?? c.start,hi=editorial.upper ?? c.stop
+        let cues=c.cues.filter{$0.start>=lo && $0.stop<=hi}
+        guard let a=cues.first,let b=cues.last,b.stop-a.start>=4,b.stop-a.start<=36000 else {
+            status="Select complete cues over 4–36000 frames.";return
+        }
+        var d=Draft();d.start=a.start;d.fit(b.stop-a.start)
+        d.original=cues.map(\.text).joined(separator:" ");d.text=editorial.wrapped(cues.map(\.text))
+        d.sourceCues=cues;d.onsets=cues.map{$0.start-a.start}
+        d.precision=cues.allSatisfy{$0.precision=="word"} ? "word":"segment"
+        d.reason="Selected range";d.approved=false
+        guard d.valid else {status="Shorten the selected text.";return}
+        drafts.append(d);select(drafts.count-1);status="Review selected dialogue"
+    }
     func analyze() {
         guard let c=context else {return}
+        guard editorial.limitsValid else {status="Check range and duration limits.";return}
         var proposals=editorial.suggestions(c.cues,fps:c.fps,end:c.stop)
         var fallback=0
         if editorial.mode=="Captions" && editorial.highlight==true {

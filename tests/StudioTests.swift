@@ -131,6 +131,24 @@ import Foundation
         let retired=try Store.retire(c,in:root)
         let remaining=try FileManager.default.contentsOfDirectory(atPath:root.path)
         precondition(retired==1 && remaining.contains("Presets.json") && remaining.contains(savedPlan.token+".json"))
+        var settings=Editorial(mode:"Captions")
+        settings.lower=10;settings.upper=85;settings.minimum=8;settings.maximum=20
+        settings.lines=2;settings.intensity=0.5
+        let bounded=settings.suggestions(cues,fps:25,end:15000)
+        precondition(bounded.map(\.start)==[10,30,50,70])
+        precondition(bounded.allSatisfy{$0.duration<=20 && $0.stop<=85 && $0.entrance.distance==0.03})
+        precondition(bounded[0].text=="new\nsensor" && bounded[0].original=="new sensor")
+        settings.minimum=22
+        precondition(settings.suggestions(cues,fps:25,end:100).isEmpty)
+        model.study()
+        let review=Plan(model.context,model.approved)
+        precondition(review.lanes==2 && review.entries[1].overlap==12 && review.entries[1].directionLinked)
+        let bytes=try review.data()
+        let object=try JSONSerialization.jsonObject(with:bytes) as! [String:Any]
+        precondition(object["token"]==nil && object["entries"] != nil)
+        if CommandLine.arguments.contains("--plan") {print(String(decoding:bytes,as:UTF8.self))}
+        model.editorial.lower=25;model.editorial.upper=47;model.manualRange()
+        precondition(model.selected.original=="light changes" && !model.selected.approved)
         let bulk=Studio()
         bulk.drafts=(0..<300).reversed().map { n in
             var d=Draft();d.start=n*100;d.stop=d.start+96

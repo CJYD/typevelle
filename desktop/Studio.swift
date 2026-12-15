@@ -252,7 +252,7 @@ final class Bridge: @unchecked Sendable {
                             if !selected.layers.isEmpty { frame=max(0,selected.exit.first-1) }
                             if let cues=saved.imported {context?.cues=cues}
                         } else {
-                            drafts=[item]; select(0)
+                            editorial=Editorial();drafts=[item]; select(0)
                         }
                     }
                     if !changed,let old=previousCues,["srt","vtt","json"].contains(old.first?.provider ?? "") {context?.cues=old}

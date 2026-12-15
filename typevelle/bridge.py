@@ -34,7 +34,7 @@ def payload(d, lab):
                 fps=float(d.fps), drop=d.drop, start=d.start, stop=d.stop,
                 playhead=frames(d.playhead, d.fps), warnings=list(d.warnings), lab=lab,
                 tracks=[dict(index=t.index,name=t.name) for t in d.tracks if t.kind=="audio" and t.enabled],
-                cues=[asdict(x) for x in d.dialogue])
+                cues=[dict(asdict(x),group=sha256(x.group.encode()).hexdigest()) for x in d.dialogue])
 
 
 def composition(row):

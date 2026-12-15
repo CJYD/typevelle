@@ -99,7 +99,7 @@ extension Studio {
         var d=selected
         d.recoverTiming(from:context?.cues ?? [])
         let timing=d.onsets ?? []
-        let synced=timing.count==tokens.count && d.precision=="word" && d.original==d.text
+        let synced=timing.count==tokens.count && d.precision=="word" && d.original==d.text.replacingOccurrences(of:"\n",with:" ")
         let offsets=synced ? timing : Array(repeating:0,count:tokens.count)
         let last=offsets.max() ?? 0
         guard last+2<d.duration else {status="Extend the clip so its final word can enter.";return}

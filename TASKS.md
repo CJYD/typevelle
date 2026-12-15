@@ -96,8 +96,10 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Specification audit · editing and generation
 - [x] 100 Use exact spoken intervals to highlight active caption words in preview and native Text+
   - Verified 250 native layer frames and inspected the two-line caption in Studio at offsets 10 and 41.
-- [ ] 101 Add timeline range, duration limits, line count, motion intensity and manual transcript selection
-- [ ] 102 Export review plans with source, ranking evidence, transitions and relative destination tracks
+- [x] 101 Add timeline range, duration limits, line count, motion intensity and manual transcript selection
+  - Swift tests verified exclusive ranges, line wrapping, duration constraints, manual phrase selection, and motion amplitude.
+- [x] 102 Export review plans with source, ranking evidence, transitions and relative destination tracks
+  - Exported Swift study JSON matched the actual Python lane allocator. Both titles carried source timing and ranking metadata, with a 12-frame overlap.
 - [ ] 103 Populate font selectors from the installed Fusion catalog and warn on missing styles
 - [ ] 104 Verify the revised application, staged package and bundled bridge
 - [ ] 105 Expand coordinated transitions beyond crossfades and directional inheritance

@@ -84,6 +84,7 @@ extension Studio {
 }
 struct SidePanel:View {
     @FocusState var searching:Bool
+    @State var settings=false
     @ObservedObject var model:Studio
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
@@ -131,16 +132,8 @@ struct SidePanel:View {
                     }.labelsHidden()
                     Button("Analyze"){model.analyze()}
                 }
-                DisclosureGroup("Analysis settings") {
-                    Stepper("\(model.editorial.density) per minute",value:$model.editorial.density,in:1...120)
-                    Stepper("Up to \(model.editorial.maxWords) words",value:$model.editorial.maxWords,in:1...25)
-                    Stepper("Gap \(model.editorial.gap,specifier:"%.2f") s",value:$model.editorial.gap,in:0...10,step:0.25)
-                    if model.editorial.mode=="Captions" {
-                        Toggle("Highlight spoken words",isOn:Binding(get:{model.editorial.highlight==true},set:{model.editorial.highlight=$0}))
-                    }
-                    Stepper("Lines · \(model.editorial.lines ?? 1)",value:Binding(get:{model.editorial.lines ?? 1},set:{model.editorial.lines=$0}),in:1...4)
-                    TextField("Priority terms, comma separated",text:$model.editorial.terms)
-                }
+                Button("Range and analysis settings…"){settings=true}
+                    .sheet(isPresented:$settings){AnalysisSettings(model:model)}
                 TextField("Search transcript",text:$model.search).focused($searching)
                     .onChange(of:model.searchRequest,initial:true){_,n in if n>0 {searching=true}}
                     .onExitCommand {model.search="";searching=false}
@@ -305,31 +298,35 @@ struct Workspace:View {
 struct Review:View {
     @ObservedObject var model:Studio
     var body:some View {
+        let plan=Plan(model.context,model.approved)
         VStack(alignment:.leading,spacing:14) {
-            Text("Review titles").font(.title2.weight(.medium))
+            Text("Review titles · \(plan.lanes) new video tracks").font(.title2.weight(.medium))
             Text(model.context?.name ?? "Offline").foregroundStyle(.secondary)
             if model.includedCount>300 {Text("Include at most 300 titles per job.").foregroundStyle(Color.amberInk)}
             if model.includedCount>100 && model.approved.contains(where:{$0.profile=="Cinematic" || $0.layers.count>1}) {
                 Text("Large plan with motion blur or layered titles. Test a short range before generating the whole timeline.").foregroundStyle(Color.amberInk)
             }
-            List(model.approved) { item in
+            List(plan.entries) { entry in
+                let item=entry.title
                 HStack {
                     VStack(alignment:.leading) {
-                        Text(verbatim:item.layers.isEmpty ? item.text : item.layers.map(\.text).joined(separator:" "))
-                        Text("\(item.cost)  ·  \(item.precision)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim:entry.display)
+                        Text("Lane \(entry.lane) · \(item.cost)  ·  \(entry.timingEvidence)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
                     }
+                        if entry.directionLinked {Text("Linked · \(item.entrance.angle,specifier:"%.1f")°").font(.caption).foregroundStyle(Color.steel)}
                     Spacer()
                     Text("\(item.start) – \(item.stop)").monospacedDigit()
-                    if !item.valid {Image(systemName:"exclamationmark.triangle").foregroundStyle(Color.amberInk)}
+                    if !entry.available {Image(systemName:"exclamationmark.triangle").foregroundStyle(Color.amberInk)}
                 }
             }
             Text(model.context?.lab==true ? "Creates a new timeline copy in the lab. Existing timelines remain intact." : "Generation is limited to the approved Typevelle lab.")
             HStack {
                 Button("Back"){model.review=false}.keyboardShortcut(.cancelAction)
                 Spacer()
+                Button("Export JSON…"){model.exportPlan()}
                 Button("Generate on copy"){model.review=false; model.run("generate")}
-                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !model.approved.allSatisfy(\.valid))
+                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !plan.entries.allSatisfy(\.available))
             }
-        }.padding(22).frame(width:510,height:380)
+        }.padding(22).frame(width:640,height:450)
     }
 }

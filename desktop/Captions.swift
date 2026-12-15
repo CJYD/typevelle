@@ -12,7 +12,7 @@ extension Draft {
         guard let cues=sourceCues,precision=="word",!cues.isEmpty,cues.count<=12,
               cues.allSatisfy({$0.precision=="word" && $0.start>=start && $0.stop<=stop}),
               zip(cues,cues.dropFirst()).allSatisfy({$0.stop<=$1.start}),
-              original==text,words==nil,profile != "Performance" || cues.count==1 else {return false}
+              original==text.replacingOccurrences(of:"\n",with:" "),words==nil,profile != "Performance" || cues.count==1 else {return false}
         let font=NSFont(name:"AvenirNext-DemiBold",size:1000) ?? NSFont.systemFont(ofSize:1000)
         let widths=cues.map { ($0.text as NSString).size(withAttributes:[.font:font]).width/1000*0.59 }
         let rows=min(cues.count,max(1,min(4,lines)))
