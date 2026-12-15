@@ -47,9 +47,20 @@ class Style:
     size: float = .05
     color: tuple[float, float, float] = (1., 1., 1.)
     tracking: float = 1.
+    line: float = 1.
+    spacing: float = 1.
+    outline: float = 0.
+    shadow: float = 0.
+    background: float = 0.
+    ink: tuple[float,float,float] = (0.,0.,0.)
+    hollow: bool = False
 
     def __post_init__(self):
         if (not self.font.strip() or not self.face.strip() or not .001 <= self.size <= 1
+                or not .3<=self.line<=3 or not .2<=self.spacing<=3
+                or not 0<=self.outline<=.2 or not 0<=self.shadow<=1 or not 0<=self.background<=1
+                or type(self.hollow) is not bool or (self.hollow and not self.outline)
+                or len(self.ink)!=3 or any(not 0<=v<=1 for v in self.ink)
                 or not .1 <= self.tracking <= 3 or len(self.color) != 3
                 or any(not 0 <= v <= 1 for v in self.color)):
             raise ValueError("Invalid typography")
@@ -169,9 +180,19 @@ class Composition:
                 values[channel]*=v
             if channel=="Opacity1":
                 values[channel]=min(1.,max(0.,values[channel]))
+        opacity=values["Opacity1"]
+        if self.style.outline:
+            values["Opacity2"]=opacity
+        if self.style.hollow:
+            values["Opacity1"]=0.
+        if self.style.shadow:
+            values["Opacity3"]=opacity*self.style.shadow
+        if self.style.background:
+            values["Opacity4"]=opacity*self.style.background
         if self.accent:
             color=self.accent.color if self.accent.first<=frame<self.accent.last else self.style.color
-            values.update(zip(("Red1","Green1","Blue1"),color))
+            channel="2" if self.style.hollow else "1"
+            values.update(zip((base+channel for base in ("Red","Green","Blue")),color))
         return values
 
 

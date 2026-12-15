@@ -91,3 +91,12 @@ RGB readback passed for all 250 layer frames. Inspected exported frames
 recognition accuracy is inferred from this fixture. A Swift test also
 refuses overlapping cues. A separate fix aligns delayed word motion in
 the preview with the word's own entrance instead of the parent's kind.
+
+## Native shading
+
+On two 75-frame 1920×1080 lab titles, read back opacity at every frame
+for fill, outline, shadow and background as applicable. Inspected a hollow
+Avenir Next Heavy title at offset 22 and a multiline title at 111 with
+line spacing 1.2, word spacing 1.3, outline, shadow and blue shading.
+PNG outputs at the two fully transparent endpoints were byte-identical.
+AppKit approximates these effects in the canvas. Resolve is authoritative.

@@ -32,7 +32,11 @@ struct Preset: Codable,Identifiable {
 }
 extension TypeStyle {
     var safe:Bool {
-        !font.isEmpty && !face.isEmpty && font.count<=120 && face.count<=120 && color.count==3 &&
+        guard (0.3...3).contains(line ?? 1),(0.2...3).contains(spacing ?? 1),
+              (0...0.2).contains(outline ?? 0),(0...1).contains(shadow ?? 0),
+              (0...1).contains(background ?? 0),hollow != true || (outline ?? 0)>0,
+              ink.map({$0.count==3 && $0.allSatisfy{(0...1).contains($0)}}) ?? true else {return false}
+        return !font.isEmpty && !face.isEmpty && font.count<=120 && face.count<=120 && color.count==3 &&
         color.allSatisfy{(0...1).contains($0)} && (0.001...1).contains(size) && (0.1...3).contains(tracking)
     }
 }

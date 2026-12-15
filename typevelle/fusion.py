@@ -54,7 +54,19 @@ def compile_motion(clip, title, node=None):
             node.ShutterAngle=120
         node.Font = title.style.font
         node.Style = title.style.face
-        node.Red1, node.Green1, node.Blue1 = title.style.color
+        style=title.style
+        node.Red1, node.Green1, node.Blue1 = style.color
+        node.LineSpacing=style.line
+        node.WordSpacing=style.spacing
+        for i,amount in ((2,style.outline),(3,style.shadow),(4,style.background)):
+            if not amount:
+                continue
+            node.SetInput("Enabled"+str(i),1)
+            color=style.color if i==2 and style.hollow else (0.,0.,0.) if i==3 else style.ink
+            for base,value in zip(("Red","Green","Blue"),color):
+                node.SetInput(base+str(i),value)
+            if i==2:
+                node.Thickness2=style.outline
         if len(keys["X"]) == len(keys["Y"]) == 1:
             node.Center = {1: keys["X"][0], 2: keys["Y"][0]}
         else:
@@ -74,6 +86,11 @@ def compile_motion(clip, title, node=None):
                     getattr(node, name)[f] = value
     finally:
         comp.Unlock()
+    require(abs(node.LineSpacing[0]-style.line)<.00001 and abs(node.WordSpacing[0]-style.spacing)<.00001,
+            "Unsupported line or word spacing")
+    for i,amount in ((2,style.outline),(3,style.shadow),(4,style.background)):
+        if amount:
+            require(node.GetInput("Enabled"+str(i),0)==1, "Unsupported text shading")
     require(node.MotionBlur[0]==int(title.quality=="Cinematic"), "Motion blur unavailable")
     require(node.StyledText[0] == title.label(0) and node.Font[0] == title.style.font and
             node.Style[0] == title.style.face, "Unsupported typeface or text")

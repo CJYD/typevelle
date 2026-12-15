@@ -104,4 +104,5 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Read 342 Fusion font families. Swift checks validated missing styles for whole titles and layered words.
 - [ ] 104 Verify the revised application, staged package and bundled bridge
 - [ ] 105 Expand coordinated transitions beyond crossfades and directional inheritance
-- [ ] 106 Extend native typography with outlines, shadows, line spacing and case controls
+- [x] 106 Extend native typography with outlines, shadows, line spacing and case controls
+  - Two lab titles passed full frame readback and visual checks, including outline-only, multiline spacing, shadow, background and endpoint fades. Swift controls include case conversion.

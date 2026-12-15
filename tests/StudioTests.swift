@@ -152,6 +152,12 @@ import Foundation
         model.context?.fonts=["Avenir Next":["Heavy","Demi Bold"]]
         precondition(!model.missingFonts(model.drafts[0]) && model.missing(TypeStyle()))
         precondition(model.families==["Avenir Next"] && model.faces("Avenir Next").count==2)
+        var styled=Draft(text:"First word")
+        styled.style=TypeStyle(font:"Avenir Next",face:"Heavy",spacing:1.5,outline:0.02,hollow:true)
+        precondition(styled.valid && styled.style.hasFinish)
+        let attributed=FinishedLabel(style:styled.style,pose:Pose(styled,20,1),size:48).formatted()
+        precondition((attributed.attribute(.strokeWidth,at:0,effectiveRange:nil) as! Double)>0)
+        precondition((attributed.attribute(.kern,at:5,effectiveRange:nil) as! Double)>0)
         let bulk=Studio()
         bulk.drafts=(0..<300).reversed().map { n in
             var d=Draft();d.start=n*100;d.stop=d.start+96

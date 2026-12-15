@@ -38,6 +38,13 @@ struct Stage: Codable, Equatable {
 struct TypeStyle: Codable, Equatable {
     var font = "Open Sans", face = "Semibold"
     var size = 0.062, color = [1.0,1.0,1.0], tracking = 1.0
+    var line,spacing,outline,shadow,background:Double?
+    var hollow:Bool?
+    var ink:[Double]?
+    var accentInk:Color {
+        get {TypeStyle(color:ink ?? [0,0,0]).tint}
+        set {var s=TypeStyle();s.tint=newValue;ink=s.color}
+    }
     var tint: Color {
         get { Color(red:color[0],green:color[1],blue:color[2]) }
         set {

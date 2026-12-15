@@ -53,3 +53,17 @@ class Motion(TestCase):
         for bad in ["01","-1","3.2","10000000","9)","Ⅲ"]:
             with self.assertRaises(ValueError):
                 replace(d,text=bad)
+
+    def test_shading_tracks_alpha(self):
+        style=Style(outline=.03,shadow=.5,background=.7,hollow=True,spacing=1.2,line=1.4)
+        d=replace(self.title,style=style)
+        for i in range(60):
+            v=d.sample(i,1)
+            alpha=self.title.sample(i,1)["Opacity1"]
+            self.assertEqual(v["Opacity1"],0)
+            self.assertEqual(v["Opacity2"],alpha)
+            self.assertEqual(v["Opacity3"],alpha*.5)
+            self.assertEqual(v["Opacity4"],alpha*.7)
+        for invalid in (dict(outline=-1),dict(hollow=True),dict(ink=[1]),dict(background=1.1)):
+            with self.assertRaises(ValueError):
+                Style(**invalid)

@@ -92,11 +92,17 @@ struct Artwork: View {
     var body:some View {
         let p = pose
         let fontSize = max(1,p.size*w*0.59)
-        Text(verbatim:p.text.isEmpty ? " " : p.text)
-            .font(item.style.previewFont(fontSize))
-            .tracking((p.tracking-1)*fontSize*0.55)
-            .foregroundStyle(item.style.tint)
-            .multilineTextAlignment(.center).fixedSize()
+        Group {
+            if item.style.hasFinish {
+                FinishedLabel(style:item.style,pose:p,size:fontSize).fixedSize().allowsHitTesting(false)
+            } else {
+                Text(verbatim:p.text.isEmpty ? " " : p.text)
+                    .font(.custom(item.style.previewName(),size:fontSize))
+                    .tracking((p.tracking-1)*fontSize*0.55)
+                    .foregroundStyle(item.style.tint)
+                    .multilineTextAlignment(.center).fixedSize()
+            }
+        }
             .opacity(p.opacity).padding(5)
             .overlay {
                 if selected && (word==nil || word==model.wordIndex) && !model.playing {

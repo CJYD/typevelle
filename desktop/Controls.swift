@@ -115,6 +115,7 @@ struct Inspector:View {
                 TextField("Title",text:title.text,axis:.vertical).lineLimit(1...5)
             }
             FontControls(model:model,style:title.style)
+            FinishControls(style:title.style,text:title.text)
             HStack {
                 Text("Size")
                 Slider(value:title.style.size,in:0.005...0.35)

@@ -168,6 +168,7 @@ struct WordInspector:View {
                         Button("Emphasize"){model.stack(hero:model.wordIndex)}
                     }
                     FontControls(model:model,style:word.style)
+                    FinishControls(style:word.style,text:word.text)
                     HStack {
                         Text("Size");Slider(value:word.style.size,in:0.005...0.42)
                         NumberBox("Start",word.onset)
