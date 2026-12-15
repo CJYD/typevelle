@@ -16,8 +16,8 @@ extension Preset {
         ]
         return specs.map { name,font,face,size,color,x,y,kind,angle,exit in
             Preset(name:name,style:TypeStyle(font:font,face:face,size:size,color:color),
-                   entrance:Stage(kind:kind,first:0,last:12,angle:angle,curve:"cubic"),
-                   exit:Stage(kind:exit,first:47,last:59,angle:angle,curve:"in"),x:x,y:y,duration:60)
+                   entrance:Stage(kind:kind,first:0,last:12,angle:angle,curve:"exponential"),
+                   exit:Stage(kind:exit,first:47,last:59,angle:angle,curve:"in-exponential"),x:x,y:y,duration:60)
         }
     }()
 }

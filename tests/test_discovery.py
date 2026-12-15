@@ -25,6 +25,17 @@ class DiscoveryTests(TestCase):
             with self.assertRaises(ValueError):
                 map_words(replace(self.clip, **change), rate("29.97"), "01:00:00:00", self.data)
 
+    def test_subframe_words(self):
+        # Resolve labels words shorter than a frame with equal start and end.
+        data = {"segments": [{"words": [
+            {"text": " so", "start": "01:00:02:00", "end": "01:00:02:00"},
+            {"text": " fast", "start": "01:00:02:00", "end": "01:00:02:04"}]}]}
+        cues, _ = map_words(self.clip, rate("29.97"), "01:00:00:00", data)
+        self.assertEqual([(w.text, w.start, w.stop) for w in cues], [("so",1810,1811),("fast",1810,1815)])
+        backwards = {"segments": [{"words": [{"text": "x", "start": "01:00:02:04", "end": "01:00:02:00"}]}]}
+        with self.assertRaises(ValueError):
+            map_words(self.clip, rate("29.97"), "01:00:00:00", backwards)
+
     def test_drop_roundtrip(self):
         for factor in (1,2):
             fps = rate("29.97" if factor == 1 else "59.94")

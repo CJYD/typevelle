@@ -1,67 +1,107 @@
-# Typevelle · 0.3.0
+# Typevelle
 
-A local Apple silicon desktop companion for DaVinci Resolve Studio. This
-build is for the disposable Typevelle lab. Other projects cannot receive
-generated titles or removals. [Live checklist](TASKS.md) · [Install and
-compatibility](docs/INSTALL.md) · [Specification](docs/SPECIFICATION.md)
+*Typography in motion.*
 
-## Try the white typography study
+Typevelle is a macOS companion app for DaVinci Resolve Studio. It reads the
+transcript of the timeline you have open, helps you pick the lines worth
+putting on screen, and adds them to Resolve as native, editable Fusion Text+
+titles that appear word by word as you speak.
 
-1. Open the adjacent Typevelle.app and choose **Studio → Open White Stack
-   Study**. This sample works offline. Click the canvas and press Space.
-2. Pick the oversized word in the inspector. Edit its text, font, face,
-   fill, size, start frame or offsets. Shift-drag moves the selected word.
-   Drag without Shift to move the whole group.
-3. Change the first title’s exit direction. The next included title
-   inherits slide or drift travel in the same plan. Turn off **Follow
-   previous exit** for independent control. **Aim exit toward next title**
-   uses the two positions and canvas aspect. The study is reset on reopen.
-4. Save a preset to reuse the look on the same number of elements.
-   Presets store element styles and timing separately from the dialogue.
-   Review the [rendered example](../Typevelle-White-Stack.mp4).
+- Make a title from the transcript in three clicks.
+- Four layouts (Stack, Line, Column, Cascade), each with one emphasized
+  "big word" you can color.
+- Motion presets that start fast and settle slowly, with exits that lead
+  the eye toward the next title.
+- Titles go onto their own "TYPEVELLE — Titles" tracks. Your clips, audio
+  and other tracks are never moved or changed.
 
-## Work with the lab
+The full guide to every control is in [docs/MANUAL.md](docs/MANUAL.md).
 
-Open **Typevelle — Motion Lab 01** and a timeline with the synthetic
-speech. Keep this checkout and its local media in place. Press ⌘R to
-leave the study and load the active timeline. Analyze the transcript or
-press ⌘N for manual text. Approve suggestions with Include. Use White stack
-for timed words, or enter two labels separated by a vertical bar and use
-Build layout. For animated numbers enter an integer from 0 to 9999999 and
-enable Count from zero. The inspector also exposes independent stages,
-keyframes and render quality.
+## Requirements
 
-Review included titles, then generate on a new copy. Keep Resolve idle
-during generation. Inspect the resulting native clips on the Edit and
-Fusion pages. Save the project in Resolve. Refresh to bind to the copy.
-Draft undo stays inside Typevelle. For one unchanged generated title,
-select it in Resolve and use the Studio removal command. Review the
-displayed track and range before confirming. Avoid removal after external
-edits, since some effects may be invisible to the scripting interface.
+| | |
+|---|---|
+| Mac | Apple silicon, macOS 14 or later |
+| Resolve | DaVinci Resolve Studio 21.2.1 (other versions are refused until tested) |
+| Project | Stored in a local project library (network and cloud libraries are read-only) |
+| Python | Python 3 at `/usr/local/bin/python3` (the python.org installer puts it there) |
+| Build tools | Xcode Command Line Tools (`xcode-select --install`) |
+
+## Install
+
+1. In Resolve, open **Preferences → System → General** and set
+   **External scripting using** to **Local**. Restart Resolve.
+2. Clone the repository and build the app:
+
+   ```bash
+   git clone <repository-url> typevelle
+   cd typevelle
+   scripts/build.sh
+   ```
+
+   The app is built to `dist/Typevelle.app`.
+3. Open `dist/Typevelle.app`, or copy it to your Applications folder first.
+   The build is signed for local use only. If macOS blocks it, right-click
+   the app and choose **Open**.
+
+To make a versioned ZIP and test a clean install and removal, run
+`scripts/package.sh`. The ZIP and its checksum are written to `dist/`.
+
+To uninstall, quit Typevelle and delete the app. Its saved plans, styles
+and title records are in `~/Library/Application Support/Typevelle`. Delete
+that folder too if you no longer need them.
+
+## Quick start
+
+1. Open your project and timeline in Resolve, then open Typevelle. The top
+   bar shows the timeline name, resolution and frame rate when connected.
+   No Resolve handy? Choose **Studio → Open White Stack Study** for an
+   offline sample.
+2. If the **Script** panel is empty, transcribe the clip in Resolve
+   (right-click the clip, **Audio Transcription → Transcribe**), then press
+   **⌘R** in Typevelle. You can also import SRT, VTT or JSON from the
+   **⋯** menu in the Script panel.
+3. Make a title: in **Script**, click the first word of a line, click the
+   last word, pick a look and press **Make title**. Or press
+   **Suggest titles** to have Typevelle pick lines for you.
+4. Adjust it in the inspector on the right (**Text**, **Layout**,
+   **Motion**) and drag it in the preview. Press **Space** to preview the
+   animation.
+5. Tick the titles you want in the **Titles** list, press
+   **Add to Resolve**, choose **This timeline** or **A copy of this
+   timeline**, and press **Add titles**.
+6. Save your project in Resolve.
+
+Titles already added are marked **Added to Resolve** and left out of later
+reviews, so they are never added twice. To remove one, select it in Resolve
+and choose **Studio → Remove Selected Typevelle Title…**.
+
+## Privacy
+
+Typevelle works entirely on your Mac. It sends nothing to the internet and
+does not need an account. Transcripts, plans and styles stay in
+`~/Library/Application Support/Typevelle`.
 
 ## Development
 
-Run `scripts/test.sh` for offline Swift and Python tests, `scripts/build.sh`
-for a local build or `scripts/package.sh` for tests and a staged install
-and removal. Run `python3 -m typevelle.probe` for a redacted local probe.
-Live test commands create timelines. Read [test precautions](docs/TESTING.md)
-first. [Acceptance](docs/ACCEPTANCE.md) · [API research](docs/RESOLVE_API_RESEARCH.md)
-· [Performance](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
+```bash
+scripts/test.sh    # Python and Swift tests, no Resolve needed
+scripts/build.sh   # builds dist/Typevelle.app
+```
 
-## Word motion and portable presets
+- `desktop/` is the SwiftUI app.
+- `typevelle/` is the Python bridge that talks to Resolve's scripting API.
+  The app starts it for each request and it exits when done.
+- `tests/` holds the tests. `AGENTS.md` has rules for AI coding agents
+  working in this repository.
 
-Watch [individual entrances](../Typevelle-Word-Motion.mp4). Select a word
-and turn on **Custom word entrance** to choose its motion, duration, easing
-and travel. Duration ends by the group exit. Turn it off to inherit the
-group entrance again. Timing is local to the title.
+## Known limitations
 
-Use **Presets → File** to export or merge local JSON libraries. Existing
-preset IDs take priority on import. Right-click to favorite or organize
-a preset. Editing a built-in creates a local copy. Imported data is
-validated against supported style and motion fields. The library excludes
-phrase wording. Names and collection labels are included in exports.
-
-The **Titles** menu includes or excludes drafts in bulk. It can copy the
-selected draft’s typography, position, main motion or render profile to
-other included titles. Check changed items again before generating.
-Jobs are limited to 300 titles. See [release review](docs/RELEASE.md).
+- Only Resolve Studio 21.2.1 has been tested, and other versions are refused.
+- Only timelines with square pixels are supported.
+- Clips with speed changes, compound clips and nested timelines don't
+  provide a usable transcript.
+- Layout spacing is measured with Avenir Next. Other fonts may sit a
+  little tighter or looser.
+- Builds are signed for local use only and are not notarized for
+  distribution.

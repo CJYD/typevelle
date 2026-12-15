@@ -5,13 +5,13 @@ struct MotionKey:Codable,Equatable {
     var frame:Int
     var value:Double
     var curve:String
-    static let options=["X","Y","Size","AngleZ","Opacity1","CharacterSpacing"]
+    static let options=["X","Y","Size","AngleZ","Opacity1","CharacterSpacing","End"]
     static func label(_ c:String)->String {
-        ["X":"X offset","Y":"Y offset","Size":"Scale","AngleZ":"Rotation °","Opacity1":"Opacity","CharacterSpacing":"Tracking"][c] ?? c
+        ["X":"X offset","Y":"Y offset","Size":"Scale","AngleZ":"Rotation °","Opacity1":"Opacity","CharacterSpacing":"Tracking","End":"Text reveal"][c] ?? c
     }
     static func limits(_ c:String)->ClosedRange<Double> {
         switch c {
-        case "Opacity1": return 0...1
+        case "Opacity1","End": return 0...1
         case "Size": return 0.1...4
         case "CharacterSpacing": return 0.1...3
         case "AngleZ": return -360...360

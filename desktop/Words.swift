@@ -54,6 +54,90 @@ extension Draft {
     }
 }
 struct WordLayout {
+    static let looks=["stack","line","column","cascade"]
+    static func name(_ look:String)->String {["stack":"Stack","line":"Line","column":"Column","cascade":"Cascade"][look] ?? "Stack"}
+    /// Line height in normalised frame height for text of a given size.
+    static func lineHeight(_ size:Double,_ aspect:Double)->Double {0.452*size*aspect}
+    static func build(_ d:Draft, hero:Int, aspect:Double, offsets:[Int], look:String) -> [WordLayer] {
+        guard look != "stack" else {return build(d,hero:hero,aspect:aspect,offsets:offsets)}
+        let tokens=d.text.split(whereSeparator:{$0.isWhitespace}).map { s -> String in
+            let clean=s.trimmingCharacters(in:CharacterSet(charactersIn:",.!?;:"))
+            return clean.isEmpty ? String(s) : clean.uppercased()
+        }
+        guard tokens.indices.contains(hero),tokens.count<=12 else {return []}
+        let font=NSFont(name:"AvenirNext-Heavy",size:1000) ?? NSFont.systemFont(ofSize:1000,weight:.heavy)
+        let widths=tokens.map { ($0 as NSString).size(withAttributes:[.font:font]).width/1000*0.59 }
+        let gap=0.17
+        var sizes=Array(repeating:0.0,count:tokens.count)
+        var lines=[[Int]]()
+        if look=="line" {
+            // One line, big word twice the size of the others.
+            let units=tokens.indices.reduce(0.0){$0+widths[$1]*($1==hero ? 2:1)}+gap*Double(tokens.count-1)
+            let small=min(0.195/aspect*1.25*0.5,0.74/units)
+            for i in tokens.indices {sizes[i]=i==hero ? small*2:small}
+            lines=[Array(tokens.indices)]
+        } else {
+            // Column and Cascade: the big word on its own line; the other words
+            // packed into lines no wider than it, keeping reading order.
+            let target=min(0.62,0.235*sqrt(1.778/aspect))
+            let big=min(0.195/aspect*1.25,target/max(0.1,widths[hero]))
+            let bigWidth=widths[hero]*big
+            let widest=tokens.indices.filter{$0 != hero}.map{widths[$0]}.max() ?? 0
+            let small=min(big*0.47,bigWidth/max(0.1,widest))
+            for i in tokens.indices {sizes[i]=i==hero ? big:small}
+            var current=[Int](),used=0.0
+            for i in tokens.indices {
+                if i==hero {
+                    if !current.isEmpty {lines.append(current);current=[];used=0}
+                    lines.append([i]);continue
+                }
+                let w=widths[i]*small
+                if !current.isEmpty && used+gap*small+w>bigWidth*1.02 {lines.append(current);current=[];used=0}
+                used+=(current.isEmpty ? 0:gap*small)+w;current.append(i)
+            }
+            if !current.isEmpty {lines.append(current)}
+        }
+        // Keep tall blocks inside the frame.
+        func height()->Double {
+            lines.reduce(0.0){$0+lineHeight($1.map{sizes[$0]}.max() ?? 0,aspect)}+0.006*Double(max(0,lines.count-1))
+        }
+        if height()>0.62 {let k=0.62/height();sizes=sizes.map{$0*k}}
+        let lineWidths=lines.map { line in line.reduce(0.0){$0+widths[$1]*sizes[$1]}+gap*Double(line.count-1)*(line.map{sizes[$0]}.min() ?? 0) }
+        let step=look=="cascade" ? (lineWidths.max() ?? 0)*0.2 : 0
+        let block=zip(lineWidths,lines.indices).map{$0+step*Double($1)}.max() ?? 0
+        var result=tokens.enumerated().map { i,token in
+            WordLayer(text:token,dx:0,dy:0,onset:offsets.indices.contains(i) ? offsets[i] : 0,
+                      style:TypeStyle(font:"Avenir Next",face:"Heavy",size:sizes[i]),main:i==hero)
+        }
+        var top = -height()/2
+        for (n,line) in lines.enumerated() {
+            let tallest=line.map{sizes[$0]}.max() ?? 0
+            let h=lineHeight(tallest,aspect)
+            let space=gap*(line.map{sizes[$0]}.min() ?? 0)
+            var x=look=="line" ? -lineWidths[n]/2 : -block/2+step*Double(n)
+            for i in line {
+                let w=widths[i]*sizes[i]
+                result[i].dx=x+w/2
+                // Line up baselines: smaller words sit lower in a mixed-size line.
+                result[i].dy=top+h/2+0.5*(h-lineHeight(sizes[i],aspect))*0.72
+                x+=w+space
+            }
+            top+=h+0.006
+        }
+        return result
+    }
+    /// Approximate extent of a word layout around the title position.
+    static func bounds(_ rows:[WordLayer],aspect:Double)->(minX:Double,maxX:Double,minY:Double,maxY:Double) {
+        let font=NSFont(name:"AvenirNext-Heavy",size:1000) ?? NSFont.systemFont(ofSize:1000,weight:.heavy)
+        var b=(minX:0.0,maxX:0.0,minY:0.0,maxY:0.0)
+        for r in rows {
+            let w=(r.text as NSString).size(withAttributes:[.font:font]).width/1000*0.59*r.style.size*r.style.tracking
+            let h=lineHeight(r.style.size,aspect)
+            b.minX=min(b.minX,r.dx-w/2);b.maxX=max(b.maxX,r.dx+w/2)
+            b.minY=min(b.minY,r.dy-h/2);b.maxY=max(b.maxY,r.dy+h/2)
+        }
+        return b
+    }
     static func build(_ d:Draft, hero:Int, aspect:Double, offsets:[Int]) -> [WordLayer] {
         let tokens=d.text.split(whereSeparator:{$0.isWhitespace}).map { s -> String in
             let clean=s.trimmingCharacters(in:CharacterSet(charactersIn:",.!?;:"))
@@ -90,12 +174,16 @@ extension Studio {
         let prev=drafts.filter{$0.approved && $0.start<d.start}.max{$0.start<$1.start}
         return d.matching(prev)
     }
-    func stack(hero:Int?=nil) {
+    func stack(hero:Int?=nil,look:String?=nil) {
         let tokens=selected.text.split(whereSeparator:{$0.isWhitespace})
         guard tokens.count>0 && tokens.count<=12,selected.duration>=6 else {
             status="Choose 1–12 words and at least six frames.";return
         }
-        let focus=hero ?? tokens.indices.max(by:{tokens[$0].count<tokens[$1].count}) ?? 0
+        // Big word: a priority term, then a number, then the longest word.
+        let bare=tokens.map{$0.lowercased().trimmingCharacters(in:.punctuationCharacters)}
+        let terms=Set(editorial.terms.lowercased().split(separator:",").map{$0.trimmingCharacters(in:.whitespaces)}.filter{!$0.isEmpty})
+        let focus=hero ?? bare.firstIndex(where:terms.contains) ?? bare.firstIndex(where:{$0.contains(where:\.isNumber)})
+            ?? tokens.indices.max(by:{tokens[$0].count<tokens[$1].count}) ?? 0
         var d=selected
         d.recoverTiming(from:context?.cues ?? [])
         let timing=d.onsets ?? []
@@ -104,10 +192,12 @@ extension Studio {
         let last=offsets.max() ?? 0
         guard last+2<d.duration else {status="Extend the clip so its final word can enter.";return}
         if d.words==nil {
-            d.entrance=Stage(kind:"drift",first:0,last:min(5,d.duration-3),angle:90,distance:0.045,curve:"cubic")
-            d.exit=Stage(kind:"drift",first:max(last+1,d.entrance.last,d.duration-7),last:d.duration-1,angle:90,distance:0.105,curve:"in")
+            d.entrance=Stage(kind:"drift",first:0,last:min(5,d.duration-3),angle:90,distance:0.045,curve:"exponential")
+            d.exit=Stage(kind:"drift",first:max(last+1,d.entrance.last,d.duration-7),last:d.duration-1,angle:90,distance:0.105,curve:"in-exponential")
         }
-        var rows=WordLayout.build(d,hero:focus,aspect:context?.aspect ?? 16/9.0,offsets:offsets)
+        let style=look ?? d.look ?? "stack"
+        d.look=style
+        var rows=WordLayout.build(d,hero:focus,aspect:context?.aspect ?? 16/9.0,offsets:offsets,look:style)
         if rows.count==d.layers.count {
             for i in rows.indices {
                 let old=d.layers[i]
@@ -115,6 +205,11 @@ extension Studio {
                 let size=rows[i].style.size;rows[i].style=old.style;rows[i].style.size=size
             }
         }
+        // Keep the whole layout inside the title-safe area.
+        let b=WordLayout.bounds(rows,aspect:context?.aspect ?? 16/9.0)
+        let lo=Studio.safeInset,hi=1-Studio.safeInset
+        if b.maxX-b.minX<hi-lo {d.x=min(hi-b.maxX,max(lo-b.minX,d.x))}
+        if b.maxY-b.minY<hi-lo {d.y=min(hi-b.maxY,max(lo-b.minY,d.y))}
         d.count=nil;d.words=rows
         selected=d;wordIndex=focus;frame=max(d.entrance.last,d.exit.first-1)
         status=synced ? "Word starts follow the source dialogue" : "Shared entrance · set individual starts manually"
@@ -137,75 +232,6 @@ extension Studio {
             guard self.selected.layers.indices.contains(i) else {return}
             self.selected.words?[i]=value
         })
-    }
-}
-struct WordInspector:View {
-    @ObservedObject var model:Studio
-    var body:some View {
-        VStack(alignment:.leading,spacing:8) {
-            Menu("Build layout") {
-                Button("Active word captions"){model.captionSelection()}
-                ForEach(LayoutKind.allCases,id:\.self){layout in Button(layout.rawValue){model.layout(layout)}}
-            }.disabled(!model.selected.layers.isEmpty)
-            HStack {
-                Button("White stack"){model.stack()}.help("Build short all-caps layers. Drag the stack, or Shift-drag the selected word.")
-                if !model.selected.layers.isEmpty {
-                    Button("Whole title"){model.selected.words=nil}
-                }
-            }
-            if !model.selected.layers.isEmpty {
-                ScrollView(.horizontal,showsIndicators:false) {
-                    HStack {
-                        ForEach(Array(model.selected.layers.enumerated()),id:\.element.id) {i,w in
-                            Button(w.text){model.wordIndex=i}.foregroundStyle(i==model.wordIndex ? Color.steel:.primary)
-                        }
-                    }
-                }
-                if model.selected.layers.indices.contains(model.wordIndex) {
-                    let word=model.wordBinding(model.wordIndex)
-                    HStack {
-                        TextField("Word",text:word.text)
-                        Button("Emphasize"){model.stack(hero:model.wordIndex)}
-                    }
-                    FontControls(model:model,style:word.style)
-                    FinishControls(style:word.style,text:word.text)
-                    HStack {
-                        Text("Size");Slider(value:word.style.size,in:0.005...0.42)
-                        NumberBox("Start",word.onset)
-                    }
-                    HStack {
-                        Text("Tracking");Slider(value:word.style.tracking,in:0.4...2)
-                    }
-                    AccentControl(word:word)
-                    Toggle("Custom word entrance",isOn:Binding(get:{word.wrappedValue.motion != nil},set:{on in
-                        var stage=model.resolved(model.selected).entrance
-                        stage.last=max(1,stage.last-stage.first);stage.first=0
-                        word.wrappedValue.motion=on ? stage:nil
-                    }))
-                    if let prior=word.wrappedValue.motion {
-                        let motion=Binding<Stage>(get:{word.wrappedValue.motion ?? prior},set:{value in
-                            var edited=value;edited.first=0;word.wrappedValue.motion=edited
-                        })
-                        Picker("Motion",selection:motion.kind) {
-                            ForEach(Stage.kinds,id:\.self){Text($0.capitalized).tag($0)}
-                        }
-                        NumberBox("Frames",motion.last)
-                        Picker("Ease",selection:motion.curve) {
-                            ForEach(Stage.curves,id:\.self){Text($0).tag($0)}
-                        }
-                        if ["slide","drift"].contains(prior.kind) {
-                            TextField("Angle °",value:motion.angle,format:.number)
-                            Slider(value:motion.distance,in:0...0.5)
-                        }
-                        Text("Ends by the group exit. Turn off to inherit travel.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    HStack {
-                        Text("ΔX");TextField("Word X",value:word.dx,format:.number.precision(.fractionLength(4)))
-                        Text("ΔY");TextField("Word Y",value:word.dy,format:.number.precision(.fractionLength(4)))
-                    }
-                }
-            }
-        }
     }
 }
 extension TypeStyle {
@@ -250,7 +276,7 @@ extension Studio {
             }
             return WordLayer(text:text,dx:offset,dy:height,onset:delay,style:style,main:i==0)
         }
-        d.entrance=Stage(kind:"drift",first:0,last:6,angle:90,distance:0.035,curve:"cubic")
+        d.entrance=Stage(kind:"drift",first:0,last:6,angle:90,distance:0.035,curve:"exponential")
         guard !d.layers.isEmpty,d.valid else {status="Extend the title before applying this layout.";return}
         selected=d;wordIndex=0;frame=d.exit.first-1;status="Edit each element below"
     }

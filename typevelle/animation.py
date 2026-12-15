@@ -4,7 +4,7 @@ from math import cos, sin, radians, exp, isfinite, pi
 
 KINDS = ("none", "fade", "slide", "drift", "scale", "pop", "tracking", "write", "turn")
 CURVES = ("linear", "in", "out", "in-out", "cubic", "quartic", "exponential",
-          "smoothstep", "overshoot", "back", "spring")
+          "smoothstep", "overshoot", "back", "spring", "in-cubic", "in-exponential")
 
 
 def ease(curve: str, u: float) -> float:
@@ -18,7 +18,11 @@ def ease(curve: str, u: float) -> float:
         "smoothstep": u*u*(3-2*u),
         "overshoot": 1+(u-1)**2*(2.5*u-1),
         "back": u*u*(2.5*u-1),
-        "spring": 1-exp(-7*u)*cos(3*pi*u)
+        "spring": 1-exp(-7*u)*cos(3*pi*u),
+        # Mirrors of "cubic" and "exponential": slow start, accelerating.
+        # An exit using these hands off to an entrance using the originals.
+        "in-cubic": u**3,
+        "in-exponential": (2**(10*u)-1)/(2**10-1),
     }[curve]
 
 
@@ -67,7 +71,7 @@ class Style:
 
 
 CHANNELS = {"X":(-1.,1.), "Y":(-1.,1.), "Size":(.1,4.), "AngleZ":(-360.,360.),
-            "Opacity1":(0.,1.), "CharacterSpacing":(.1,3.)}
+            "Opacity1":(0.,1.), "End":(0.,1.), "CharacterSpacing":(.1,3.)}
 
 
 @dataclass(frozen=True)
@@ -178,7 +182,7 @@ class Composition:
                 values[channel]-=v
             else:
                 values[channel]*=v
-            if channel=="Opacity1":
+            if channel in ("Opacity1","End"):
                 values[channel]=min(1.,max(0.,values[channel]))
         opacity=values["Opacity1"]
         if self.style.outline:

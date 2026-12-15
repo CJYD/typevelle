@@ -1,6 +1,35 @@
 import Foundation
 @main struct StudioTests {
     @MainActor static func main() throws {
+        if CommandLine.arguments.contains("--lab-plan") {
+            let c=try JSONDecoder().decode(Context.self,from:FileHandle.standardInput.readDataToEndOfFile())
+            precondition(c.writable && c.cues.count==15)
+            let model=Studio();model.study()
+            for i in 0..<2 {
+                model.drafts[i].start+=c.start;model.drafts[i].stop+=c.start
+                let cues=Array(c.cues[i==0 ? 0..<4:4..<9])
+                model.drafts[i].sourceCues=cues
+                model.drafts[i].original=cues.map(\.text).joined(separator:" ")
+            }
+            model.drafts[0].words?[1].style.outline=0.014
+            model.drafts[0].words?[1].style.hollow=true
+            model.drafts[1].stop=c.start+112
+            model.drafts[1].exit=Stage(kind:"fade",first:38,last:43)
+            var engine=Editorial(mode:"Captions")
+            engine.lines=2;engine.lower=c.start+112
+            var tail=engine.suggestions(c.cues,fps:c.fps,end:c.stop)[0]
+            precondition(tail.caption(aspect:c.aspect,lines:2))
+            tail.approved=true;model.drafts.append(tail)
+            var endCard=Draft(text:"typevelle.",start:c.start+163,stop:c.start+228)
+            endCard.fit(65)
+            endCard.style=TypeStyle(font:"Avenir Next",face:"Heavy",size:0.106)
+            endCard.keys=[MotionKey(channel:"End",frame:0,value:0,curve:"linear"),MotionKey(channel:"End",frame:16,value:1,curve:"cubic")]
+            model.drafts.append(endCard)
+            let plan=Plan(c,model.approved)
+            precondition(plan.entries.allSatisfy(\.available) && plan.lanes==2)
+            FileHandle.standardOutput.write(try plan.data())
+            return
+        }
         let engine=Editorial(mode:"Product Review",density:6,gap:0.25,maxWords:7)
         let cues=(0..<1500).map { i in
             Cue(text:["The","new","sensor","supports","4K."][i%5],start:i*10,stop:i*10+10,provider:"resolve-native",precision:"word",group:"a")
@@ -190,6 +219,27 @@ import Foundation
         let base=TimeBase(rate:24000/1001,drop:false)
         precondition(base.parse("01:00:00:00",.timecode)==86400)
         for f in [0,1,1500,86400,89999] {precondition(base.parse(base.display(f,.seconds),.seconds)==f)}
+        var reveal=Draft(text:"TYPE");reveal.keys=[MotionKey(channel:"End",frame:0,value:0,curve:"linear"),
+            MotionKey(channel:"End",frame:20,value:1,curve:"linear")]
+        precondition(reveal.valid && Pose(reveal,10,1).text=="TY")
+        let said={(t:String) in t.split(separator:" ").enumerated().map{Cue(text:String($1),start:$0*5,stop:$0*5+5,provider:"t",precision:"word",group:"g")}}
+        precondition(Editorial.tidy(said("this problem with this camera is that")).map(\.text).joined(separator:" ")=="this problem with this camera")
+        precondition(Editorial.tidy(said("mainly shooting in these studio environments but")).map(\.text).joined(separator:" ")=="mainly shooting in these studio environments")
+        precondition(Editorial.tidy(said("and so it works")).map(\.text).joined(separator:" ")=="it works")
+        let snapper=Studio();let savedGrid=snapper.gridDivisions;snapper.gridDivisions=4
+        precondition(abs(snapper.gridSnap(0.33)-0.3)<1e-9 && abs(snapper.gridSnap(0.98)-0.9)<1e-9 && abs(snapper.gridSnap(0.5)-0.5)<1e-9)
+        snapper.gridDivisions=savedGrid
+        var phrase=Draft(text:"I bought the FX5 to replace my camera");phrase.x=0.5;phrase.y=0.5
+        for look in WordLayout.looks {
+            let rows=WordLayout.build(phrase,hero:3,aspect:1.5,offsets:[],look:look)
+            precondition(rows.count==8 && rows.filter(\.main).count==1 && rows[3].main && rows.map(\.text)[3]=="FX5")
+            precondition(rows.allSatisfy{abs($0.dx)<0.46 && abs($0.dy)<0.46 && $0.style.size>0}, "\(look) stays in frame")
+            precondition(rows[3].style.size>rows[0].style.size*1.5, "\(look) big word is bigger")
+        }
+        let line=WordLayout.build(phrase,hero:3,aspect:1.5,offsets:[],look:"line")
+        precondition(zip(line,line.dropFirst()).allSatisfy{$0.dx<$1.dx}, "line reads left to right")
+        let column=WordLayout.build(phrase,hero:3,aspect:1.5,offsets:[],look:"column")
+        precondition(column[3].dy>column[0].dy && column[7].dy>column[3].dy, "column reads top to bottom")
         let bulk=Studio()
         bulk.drafts=(0..<300).reversed().map { n in
             var d=Draft();d.start=n*100;d.stop=d.start+96

@@ -3,9 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/test.sh
 scripts/build.sh
-app="../Typevelle.app"
+app="dist/Typevelle.app"
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-zip="../Typevelle-$version-macOS-arm64.zip"
+zip="dist/Typevelle-$version-macOS-arm64.zip"
 plutil -lint "$app/Contents/Info.plist"
 codesign --verify --strict --deep "$app"
 file "$app/Contents/MacOS/Typevelle" | grep arm64
@@ -25,4 +25,4 @@ mv "$target" "$stage/Trash/"
 test ! -e "$target"
 codesign --verify --strict --deep "$stage/Trash/Typevelle.app"
 echo "Verified install and reversible removal in $stage"
-(cd .. && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")
+(cd dist && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")

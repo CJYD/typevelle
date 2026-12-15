@@ -7,8 +7,33 @@ struct SymbolButton:View {
         self.icon=icon;self.label=label;self.action=action
     }
     var body:some View {
-        Button(action:action) {Image(systemName:icon).frame(width:20,height:20).contentShape(Rectangle())}
+        Button(action:action) {IconGlyph(icon:icon,on:false)}
             .buttonStyle(.plain).help(label).accessibilityLabel(label)
+    }
+}
+/// One size for every toolbar icon: a 14 pt symbol centred in a 24 pt square.
+struct IconGlyph:View {
+    let icon:String
+    let on:Bool
+    @Environment(\.isEnabled) private var enabled
+    var body:some View {
+        Image(systemName:icon).font(.system(size:14,weight:.regular)).imageScale(.medium)
+            .frame(width:24,height:24)
+            .foregroundStyle(on ? Color.steel : enabled ? Color.primary : Color.secondary.opacity(0.5))
+            .background(on ? Color.steel.opacity(0.18):.clear,in:RoundedRectangle(cornerRadius:5))
+            .contentShape(Rectangle())
+    }
+}
+/// An on/off toolbar icon that looks like SymbolButton, tinted when on.
+struct ToggleIcon:View {
+    @Binding var isOn:Bool
+    let icon:String
+    let label:String
+    init(_ icon:String,_ label:String,isOn:Binding<Bool>) {self.icon=icon;self.label=label;_isOn=isOn}
+    var body:some View {
+        Button {isOn.toggle()} label:{IconGlyph(icon:icon,on:isOn)}
+            .buttonStyle(.plain).help(label).accessibilityLabel(label)
+            .accessibilityValue(isOn ? "On":"Off")
     }
 }
 struct NumberBox:View {
@@ -23,170 +48,6 @@ struct NumberBox:View {
         }
     }
 }
-struct StageControls:View {
-    @Binding var stage:Stage
-    var label:String
-    var compact:Bool
-    var body:some View {
-        VStack(alignment:.leading,spacing:8) {
-            Picker(label,selection:$stage.kind) {
-                ForEach(Stage.kinds,id:\.self) {Text($0.capitalized).tag($0)}
-            }
-            if !compact {
-                HStack {NumberBox("First",$stage.first);NumberBox("Last",$stage.last)}
-                Picker("Easing",selection:$stage.curve) {
-                    ForEach(Stage.curves,id:\.self){Text($0.capitalized).tag($0)}
-                }
-                Picker("Opacity",selection:$stage.opacity_curve) {
-                    ForEach(Stage.curves,id:\.self){Text($0.capitalized).tag($0)}
-                }
-            }
-            if ["drift","slide"].contains(stage.kind) {
-                HStack(spacing:10) {
-                    Grid(horizontalSpacing:4,verticalSpacing:4) {
-                        ForEach(0..<3) { row in
-                            GridRow {
-                                ForEach(0..<3) { col in
-                                    let angle=Double([135,90,45,180,-1,0,225,270,315][row*3+col])
-                                    if angle<0 {Circle().fill(.secondary).frame(width:4,height:4)}
-                                    else {
-                                        Button {stage.angle=angle} label:{
-                                            Image(systemName:"arrow.right").rotationEffect(.degrees(-angle))
-                                                .frame(width:16,height:16)
-                                                .foregroundStyle(stage.angle==angle ? Color.steel : .secondary)
-                                        }.buttonStyle(.plain).accessibilityLabel("Travel \(Int(angle)) degrees")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    VStack(alignment:.leading) {
-                        TextField("Angle",value:$stage.angle,format:.number).monospacedDigit()
-                        Slider(value:$stage.distance,in:0...0.5).accessibilityLabel("Distance")
-                        Text("\(stage.distance*100,specifier:"%.1f")% of height").foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-}
-struct Inspector:View {
-    @State private var precise=false
-    @ObservedObject var model:Studio
-    var title:Binding<Draft> { $model.selected }
-    func position(_ label:String,_ key:WritableKeyPath<Draft,Double>,_ pixels:Int) -> some View {
-        let scale=model.pixels ? Double(pixels) : 1
-        return HStack {
-            Text(label).foregroundStyle(.secondary)
-            TextField(label,value:Binding(get:{model.selected[keyPath:key]*scale},set:{model.selected[keyPath:key]=clamp($0/scale)}),
-                      format:.number.precision(.fractionLength(0...4)).grouping(.never))
-                .monospacedDigit().multilineTextAlignment(.trailing)
-        }
-    }
-    var transform:some View {
-        HStack {
-            Grid(horizontalSpacing:3,verticalSpacing:3) {
-                ForEach(0..<3) { r in
-                    GridRow {
-                        ForEach(0..<3) { c in
-                            let x=[0.1,0.5,0.9][c],y=[0.1,0.5,0.9][r]
-                            Button {model.selected.x=x; model.selected.y=y} label:{
-                                RoundedRectangle(cornerRadius:2)
-                                    .fill(model.selected.x==x && model.selected.y==y ? Color.steel : Color.white.opacity(0.18))
-                                    .frame(width:14,height:12)
-                            }.buttonStyle(.plain).accessibilityLabel("Align row \(r+1) column \(c+1)")
-                        }
-                    }
-                }
-            }
-            VStack {
-                HStack {
-                    position("X",\.x,model.context?.width ?? 1920)
-                    position("Y",\.y,model.context?.height ?? 1080)
-                }
-                Picker("Units",selection:$model.pixels) {
-                    Text("Relative").tag(false);Text("Pixels").tag(true)
-                }.pickerStyle(.segmented).labelsHidden()
-            }
-        }
-    }
-    var fontControls:some View {
-        VStack(alignment:.leading,spacing:8) {
-            if model.selected.layers.isEmpty {
-                TextField("Title",text:title.text,axis:.vertical).lineLimit(1...5)
-            }
-            FontControls(model:model,style:title.style)
-            FinishControls(style:title.style,text:title.text)
-            HStack {
-                Text("Size")
-                Slider(value:title.style.size,in:0.005...0.35)
-                TextField("Size",value:title.style.size,format:.number.precision(.fractionLength(3))).frame(width:56)
-            }
-            if !model.compact {
-                HStack {
-                    Text("Tracking")
-                    Slider(value:title.style.tracking,in:0.4...2)
-                    Text(model.selected.style.tracking,format:.number.precision(.fractionLength(2))).monospacedDigit()
-                }
-            }
-        }
-    }
-    var body:some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:12) {
-                HStack {
-                    Text("Inspector").fontWeight(.semibold)
-                    Spacer()
-                    Toggle("Include",isOn:title.approved).toggleStyle(.checkbox)
-                }
-                if model.selected.layers.isEmpty {fontControls}
-                if model.selected.layers.isEmpty {
-                    Toggle("Count from zero during entrance",isOn:Binding(get:{model.selected.count==true},set:{model.selected.count=$0}))
-                    if !model.selected.numberValid {Text("Enter a whole number from 0 to 9999999.").foregroundStyle(Color.amberInk)}
-                }
-                WordInspector(model:model)
-                Picker("Render",selection:Binding(get:{model.selected.profile},set:{value in
-                    if model.selected.profile != value {
-                        model.selected.quality=value;model.selected.approved=false
-                        model.status="Profile changed · review and include again"
-                    }
-                })) {
-                    ForEach(["Performance","Balanced","Cinematic"],id:\.self){Text($0).tag($0)}
-                }
-                if model.selected.profile=="Performance" {
-                    Text("Single layer only. Use Balanced for stacks.").foregroundStyle(Color.amberInk)
-                } else if model.selected.profile=="Cinematic" {
-                    Text("Adds motion blur in Resolve. Preview omits blur.").foregroundStyle(Color.amberInk)
-                }
-                Divider()
-                Text("Position").fontWeight(.medium)
-                transform
-                HStack {NumberBox("In",title.start);NumberBox("Out",title.stop)}
-                Button("Seconds and timecode…"){precise=true}.sheet(isPresented:$precise){TimingSheet(model:model)}
-                if !model.selected.valid {
-                    Text("Check title length, position and motion ranges.").foregroundStyle(Color.amberInk)
-                }
-                Divider()
-                Toggle("Follow previous exit",isOn:Binding(get:{model.selected.follows},set:{model.selected.followPrevious=$0}))
-                if model.resolved(model.selected).entrance != model.selected.entrance {
-                    Text("Linked entrance · \(model.resolved(model.selected).entrance.angle,specifier:"%.1f")°").foregroundStyle(Color.steel)
-                }
-                StageControls(stage:Binding(get:{model.resolved(model.selected).entrance},set:{ stage in
-                    let previous=model.resolved(model.selected).entrance
-                    if previous.angle != stage.angle || previous.kind != stage.kind {model.selected.followPrevious=false}
-                    model.selected.entrance=stage
-                }),label:"Entrance",compact:model.compact)
-                Divider()
-                StageControls(stage:title.exit,label:"Exit",compact:model.compact)
-                TransitionControls(model:model)
-                Button("Aim exit toward next title"){model.guideNext()}
-                if !model.compact { KeyEditor(model:model).id(model.selected.id) }
-                Button("Fit motion to duration") { model.selected.fit(model.selected.duration) }
-                    .disabled(model.selected.duration<4)
-            }.padding(14)
-        }.background(Color.surface)
-    }
-}
 struct MotionStrip:View {
     @ObservedObject var clock:PreviewClock
     init(model:Studio) {
@@ -194,7 +55,14 @@ struct MotionStrip:View {
         self.clock=model.clock
     }
     @ObservedObject var model:Studio
-    @State private var initial:Int?
+    func jump(_ position:Int) {
+        model.playing=false
+        model.frame=min(count,max(0,position))
+    }
+    var tc:String {
+        TimeBase(rate:model.context?.fps ?? 24,drop:model.context?.drop ?? false)
+            .display(model.selected.start+model.frame,.timecode)
+    }
     var count:Int {max(1,model.selected.duration-1)}
     func point(_ frame:Int,_ width:Double)->Double {clamp(Double(frame)/Double(count))*width}
     func grip(_ value:Binding<Int>,_ w:Double,_ label:String)->some View {
@@ -208,15 +76,21 @@ struct MotionStrip:View {
     var body:some View {
         let d=model.selected
         VStack(spacing:6) {
-            HStack(spacing:12) {
+            HStack(spacing:7) {
                 SymbolButton(model.sequence ? "rectangle.stack.fill":"rectangle","Preview all included titles"){model.playing=false;model.sequence.toggle()}
-                SymbolButton("backward.end.fill","First frame"){model.frame=0}
+                SymbolButton("backward.end.fill","First frame"){jump(0)}
+                SymbolButton("backward.frame.fill","Previous frame"){jump(model.frame-1)}
                 SymbolButton(model.playing ? "pause.fill":"play.fill","Preview"){model.playing.toggle()}
-                SymbolButton("forward.end.fill","Last frame"){model.frame=count}
-                Text("Frame \(model.frame) / \(count)").monospacedDigit()
+                SymbolButton("forward.frame.fill","Next frame"){jump(model.frame+1)}
+                SymbolButton("forward.end.fill","Last frame"){jump(count)}
+                Text(tc).monospacedDigit().help("Timeline timecode")
                 Spacer()
-                Text("In  \(d.entrance.first)–\(d.entrance.last)    Hold  \(max(0,d.exit.first-d.entrance.last))    Out  \(d.exit.first)–\(d.exit.last)")
+                Text("\(model.frame) / \(count)").monospacedDigit()
+            }
+            HStack {
+                Text("Entrance  \(d.entrance.first)–\(d.entrance.last)    Hold  \(max(0,d.exit.first-d.entrance.last))    Exit  \(d.exit.first)–\(d.exit.last)")
                     .foregroundStyle(.secondary).monospacedDigit()
+                Spacer()
             }
             GeometryReader { g in
                 let w=max(1,g.size.width)
@@ -236,6 +110,10 @@ struct MotionStrip:View {
                         Image(systemName:"diamond.fill").font(.system(size:8)).foregroundStyle(Color.steel)
                             .position(x:point(f,w),y:8).allowsHitTesting(false)
                     }
+                    ForEach(Array(Set(d.layers.map{$0.accent?.first ?? $0.onset})),id:\.self){f in
+                        Rectangle().fill(Color.mintInk).frame(width:2,height:5)
+                            .position(x:point(f,w),y:41).allowsHitTesting(false)
+                    }
                     grip($model.selected.entrance.first,w,"Entrance start")
                     grip($model.selected.entrance.last,w,"Entrance end")
                     grip($model.selected.exit.first,w,"Exit start")
@@ -246,16 +124,17 @@ struct MotionStrip:View {
         }.padding(14).background(Color.surface)
             .task(id:model.playing) {
                 guard model.playing else {return}
-                let begin=Date(), fps=model.context?.fps ?? 24, base=model.frame
+                let begin=ProcessInfo.processInfo.systemUptime, fps=model.context?.fps ?? 24, base=model.frame
                 while !Task.isCancelled && model.playing {
                     if NSApp.isHidden || NSApp.windows.allSatisfy({!$0.occlusionState.contains(.visible)}) {
                         model.playing=false;break
                     }
-                    let elapsed=Int(Date().timeIntervalSince(begin)*fps)
+                    let elapsed=Int((ProcessInfo.processInfo.systemUptime-begin)*fps)
                     if model.sequence {
                         let bounds=model.sequenceBounds
                         let span=max(1,bounds.upperBound-bounds.lowerBound+1)
-                        model.frame=bounds.lowerBound+elapsed%span-model.selected.start
+                        let start=max(0,model.selected.start+base-bounds.lowerBound)
+                        model.frame=bounds.lowerBound+(start+elapsed)%span-model.selected.start
                     } else {
                         model.frame=(max(0,base)+elapsed) % (count+1)
                     }

@@ -1,4 +1,4 @@
-"""Native Text+ animation. Only called on newly created lab titles."""
+"""Native Text+ animation. Only called on titles Typevelle just created."""
 from .motion import Title
 
 

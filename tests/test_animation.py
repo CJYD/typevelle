@@ -67,3 +67,16 @@ class Motion(TestCase):
         for invalid in (dict(outline=-1),dict(hollow=True),dict(ink=[1]),dict(background=1.1)):
             with self.assertRaises(ValueError):
                 Style(**invalid)
+
+    def test_reveal(self):
+        q=replace(self.title,keys=(Key("End",0,0),Key("End",20,1)))
+        self.assertEqual(q.sample(10,1)["End"],.5)
+        self.assertEqual(keyframes(q,1)["End"],{0:0,20:1,59:1})
+
+    def test_mirrored_curves(self):
+        from typevelle.animation import ease
+        for name, mirror in (("cubic", "in-cubic"), ("exponential", "in-exponential")):
+            for u in (0, .1, .25, .5, .75, .9, 1):
+                self.assertAlmostEqual(ease(mirror, u), 1-ease(name, 1-u), places=9)
+        self.assertLess(ease("in-exponential", .5), .05)
+        self.assertGreater(ease("exponential", .5), .95)

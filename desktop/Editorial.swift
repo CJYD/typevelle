@@ -38,6 +38,19 @@ struct Editorial: Codable {
         if !group.isEmpty {result.append(group)}
         return result
     }
+    /// Trims dangling words so a title reads as a complete phrase:
+    /// "this camera is that" → "this camera", "and so it works but I" → "it works".
+    static func tidy(_ chunk:[Cue])->[Cue] {
+        func word(_ c:Cue)->String {c.text.lowercased().trimmingCharacters(in:.punctuationCharacters.union(.whitespaces))}
+        let joins:Set=["but","and","so","because","that","which","or"]
+        let weakEnd:Set=["that","but","and","so","because","the","a","an","my","to","of","is","are","was","with","i","we","you","it","this","or","in","on","for","which"]
+        let weakStart:Set=["and","so","but","um","uh","like","or","because"]
+        var c=chunk
+        if let k=c.indices.last(where:{$0>=2 && $0>=c.count-3 && joins.contains(word(c[$0]))}) {c=Array(c[..<k])}
+        while c.count>2,let w=c.last.map(word),weakEnd.contains(w) {c.removeLast()}
+        while c.count>2,let w=c.first.map(word),weakStart.contains(w) {c.removeFirst()}
+        return c.isEmpty ? chunk:c
+    }
     func rank(_ text:String, previous:String) -> (Int,String) {
         let lower=text.lowercased()
         let words=lower.split(whereSeparator:{!$0.isLetter && !$0.isNumber}).map(String.init)
@@ -67,7 +80,8 @@ struct Editorial: Codable {
         let cues=cues.filter{$0.start >= (lower ?? 0) && $0.stop<=end}
         guard !cues.isEmpty else {return []}
         var candidates=[(Int,Draft)](), seen=[String:Int](), previous=""
-        for chunk in phrases(cues,fps:fps) {
+        for raw in phrases(cues,fps:fps) {
+            let chunk=mode=="Captions" ? raw:Editorial.tidy(raw)
             guard let first=chunk.first,let last=chunk.last else {continue}
             let text=chunk.map(\.text).joined(separator:" ")
             let (score,reason)=rank(text,previous:previous)
@@ -77,8 +91,10 @@ struct Editorial: Codable {
             seen[key]=repeatCount+1
             var q=Draft()
             q.start=first.start
-            let length=min(end-q.start,max(minimum ?? 4,last.stop-first.start))
-            guard length>=(minimum ?? 4),length<=(maximum ?? 36000) else {continue}
+            // Readable by default: at least 1.5 s unless the user set a minimum.
+            let floor=minimum ?? (mode=="Captions" ? 4 : max(4,Int(fps*1.5)))
+            let length=min(end-q.start,max(floor,last.stop-first.start+(mode=="Captions" ? 0:Int(fps*0.5))))
+            guard length>=min(floor,end-q.start),length>=4,length<=(maximum ?? 36000) else {continue}
             q.fit(length)
             q.sourceCues=chunk;q.ruleScore=score-30*repeatCount
             q.onsets=chunk.map{$0.start-first.start}
@@ -95,12 +111,16 @@ struct Editorial: Codable {
         let span=Double((cues.last?.stop ?? end)-(cues.first?.start ?? 0))/fps
         let limit=max(1,Int(ceil(span*Double(density)/60)))
         let spacing=Int((gap*fps).rounded())
-        for (score,q) in candidates.sorted(by:{$0.0==$1.0 ? $0.1.start<$1.1.start : $0.0>$1.0}) {
-            if result.count>=limit {break}
-            if score>0 && !result.contains(where:{$0.start<q.stop+spacing && $0.stop+spacing>q.start}) {
-                result.append(q)
-            }
+        func fits(_ q:Draft)->Bool {!result.contains(where:{$0.start<q.stop+spacing && $0.stop+spacing>q.start})}
+        let ranked=candidates.filter{$0.0>0}.sorted(by:{$0.0==$1.0 ? $0.1.start<$1.1.start : $0.0>$1.0})
+        // Spread titles across the range: the best line in each equal stretch
+        // first, then any remaining slots by score.
+        let lo=cues.first?.start ?? 0, width=max(1,((cues.last?.stop ?? end)-lo+limit-1)/limit)
+        for slot in 0..<limit {
+            let window=(lo+slot*width)..<(lo+(slot+1)*width)
+            if let pick=ranked.first(where:{window.contains($0.1.start) && fits($0.1)}) {result.append(pick.1)}
         }
+        for (_,q) in ranked where result.count<limit && fits(q) {result.append(q)}
         return result.sorted{$0.start<$1.start}
     }
 }
@@ -131,23 +151,49 @@ extension Studio {
                 if !proposals[i].caption(aspect:c.aspect,lines:editorial.lines ?? 1) {fallback+=1}
             }
         }
-        var count=0
-        for item in proposals where !drafts.contains(where:{$0.original==item.original && $0.start==item.start}) {
-            drafts.append(item);count+=1
+        // Skip lines that already have a title, so suggestions fill the gaps.
+        let taken=drafts.filter{$0.approved || $0.reason=="Added to Resolve"}
+        proposals=proposals.filter { item in
+            !drafts.contains(where:{$0.original==item.original && $0.start==item.start}) &&
+            !taken.contains(where:{$0.start<item.stop && item.start<$0.stop})
         }
-        if count>0 { select(drafts.count-count) }
-        status=count>0 ? "\(count) suggestions · check Include to approve" : "No new suggestions for this selection"
+        let initial=drafts.count
+        let look=["Line":"line","Column":"column","Cascade":"cascade","Stack":"stack","Word stack":"stack","One line":"line"][newTitleStyle]
+        let stacking=look != nil && editorial.mode != "Captions"
+        for (n,item) in proposals.enumerated() {
+            drafts.append(item);select(drafts.count-1)
+            if editorial.mode != "Captions" {
+                // Alternate sides of frame so titles sit beside a centred speaker.
+                selected.x=n.isMultiple(of:2) ? 0.27:0.73;selected.y=0.34
+            }
+            if stacking && item.original.split(separator:" ").count<=12 {
+                let before=selected.words
+                stack(look:look)
+                if selected.words==before {continue}
+            }
+        }
+        let count=drafts.count-initial
+        if count>0 { select(initial) }
+        status=count>0 ? "\(count) suggestions · check them, then include the ones you want" : "No new suggestions in this range"
         if fallback>0 {status+=" · \(fallback) plain captions without usable word timing"}
     }
     func dissolve() {transition(.dissolve)}
 }
 
 enum BulkEdit:String,CaseIterable {
-    case include="Include valid drafts",exclude="Exclude all",type="Copy typography",position="Copy position",motion="Copy motion",quality="Copy render profile"
+    case include="Include valid drafts",exclude="Exclude all",clear="Delete titles that aren't included",type="Copy typography",position="Copy position",motion="Copy motion",quality="Copy render profile"
 }
 extension Studio {
     var includedCount:Int {drafts.reduce(0){$0+($1.approved ? 1:0)}}
     func batchEdit(_ edit:BulkEdit) {
+        if edit == .clear {
+            // Keeps titles already added to Resolve, so the plan still shows them.
+            let kept=drafts.filter{$0.approved || $0.reason=="Added to Resolve"}
+            let removed=drafts.count-kept.count
+            guard removed>0 else {status="Nothing to delete";return}
+            drafts=kept.isEmpty ? [Draft()]:kept;select(0)
+            status="Deleted \(removed) title\(removed==1 ? "":"s") that weren't included";return
+        }
         let source=selected
         var plan=drafts,changed=0,skipped=0
         for i in plan.indices {

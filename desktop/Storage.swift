@@ -193,7 +193,8 @@ extension Store {
               old.origin==context.start else {return []}
         return old.drafts.filter{$0.start>=context.start && $0.stop<=context.stop && $0.valid}.map {
             var copy=$0;copy.id=UUID();copy.nextTitle=nil;copy.handoff=nil;copy.approved=false
-            copy.reason="Recovered · verify sync";copy.precision="manual";copy.onsets=nil
+            if copy.reason != "Added to Resolve" {copy.reason="Recovered · verify sync"}
+            copy.precision="manual";copy.onsets=nil
             return copy
         }
     }
@@ -210,7 +211,7 @@ extension Store {
 }
 extension Studio {
     func revisit() {
-        guard let c=context,c.lab,!busy else {return}
+        guard let c=context,c.writable,!busy else {return}
         guard let url=try? Store.revisions(c).first,
               let saved=Store.restoreToken(url.deletingPathExtension().lastPathComponent,in:Store.folder) else {
             status="No earlier saved revision for this timeline.";return

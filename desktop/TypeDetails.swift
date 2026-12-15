@@ -31,7 +31,8 @@ struct FontControls:View {
             })) {
                 if !families.contains(style.font) {Text(style.font).tag(style.font)}
                 ForEach(families,id:\.self){Text($0).tag($0)}
-            }.labelsHidden()
+            }.labelsHidden().fixedSize()
+            Spacer(minLength:8)
             ColorPicker("Fill",selection:$style.tint,supportsOpacity:false).labelsHidden()
         }
         Picker("Face",selection:$style.face) {

@@ -91,8 +91,12 @@ def map_words(clip: Clip, fps: Fraction, origin: str, data: dict) -> tuple[list[
                 continue
             a = frames(word["start"], clip.fps)-offset
             b = frames(word["end"], clip.fps)-offset
-            if a < 0 or b <= a:
+            if a < 0 or b < a:
                 raise ValueError("Invalid source timing")
+            if b == a:
+                # Resolve reports some short words (under one frame) with equal
+                # start and end labels. Give them their own frame.
+                b = a+1
             if b <= edit.source_in or a >= edit.source_out:
                 continue
             if a < edit.source_in or b > edit.source_out:

@@ -16,10 +16,12 @@ struct Context: Codable {
     let start, stop: Int
     var playhead: Int
     var warnings: [String]
-    let lab: Bool
+    let writable: Bool
     let tracks: [Track]
     var cues: [Cue]
     var fonts:[String:[String]]?
+    /// [start, stop) of titles Typevelle already placed on this timeline.
+    var placed:[[Int]]?
     var aspect: Double {
         let ratio: Double = ["square":1.0,"16:9":1.333333333,"anamorphic":2.0][pixel] ?? 1
         return Double(width) * ratio / Double(height)
@@ -33,7 +35,7 @@ struct Stage: Codable, Equatable {
     var curve = "smoothstep"
     var opacity_curve = "linear"
     static let kinds = ["none","fade","slide","drift","scale","pop","tracking","write","turn"]
-    static let curves = ["linear","in","out","in-out","cubic","quartic","exponential","smoothstep","overshoot","back","spring"]
+    static let curves = ["linear","in","out","in-out","cubic","quartic","exponential","smoothstep","overshoot","back","spring","in-cubic","in-exponential"]
 }
 struct TypeStyle: Codable, Equatable {
     var font = "Open Sans", face = "Semibold"
@@ -60,8 +62,8 @@ struct Draft: Codable, Identifiable, Equatable {
     var start = 0, stop = 96
     var x = 0.5, y = 0.5
     var style = TypeStyle()
-    var entrance = Stage(kind:"drift",first:0,last:14)
-    var exit = Stage(kind:"fade",first:80,last:95)
+    var entrance = Stage(kind:"drift",first:0,last:14,curve:"exponential")
+    var exit = Stage(kind:"fade",first:80,last:95,curve:"in-exponential")
     var quality:String?
     var profile:String {quality ?? "Balanced"}
     var cost:String {profile=="Cinematic" ? "Motion blur":layers.count>1 ? "\(layers.count) layers":"Single layer"}
@@ -78,6 +80,8 @@ struct Draft: Codable, Identifiable, Equatable {
     }
     var keys:[MotionKey]?
     var words:[WordLayer]?
+    /// Arrangement of a word title: stack, line, column or cascade.
+    var look:String?
     var sourceCues:[Cue]?
     var ruleScore:Int?
     var onsets:[Int]?
@@ -108,6 +112,7 @@ struct Request: Encodable {
     var frame: Int?
     var text: String?
     var kind: String?
+    var destination: String?
 }
 struct Reply: Decodable {
     var message, error, image, receipt: String?
@@ -139,6 +144,14 @@ final class Bridge: @unchecked Sendable {
 @MainActor final class PreviewClock: ObservableObject {
     @Published var frame = 0
 }
+/// In-progress canvas drag. Kept out of Studio so the inspector and lists
+/// don't redraw on every mouse event. Committed to the draft once on release.
+@MainActor final class CanvasDrag: ObservableObject {
+    @Published var offset = CGSize.zero
+    @Published var active = false
+    @Published var word: Int?
+    func reset() { active=false; word=nil; offset = .zero }
+}
 
 @MainActor final class Studio: ObservableObject {
     @Published var context: Context?
@@ -154,6 +167,7 @@ final class Bridge: @unchecked Sendable {
     @Published var generating = false
     @Published var compact = false
     let clock=PreviewClock()
+    let canvasDrag=CanvasDrag()
     var frame:Int {
         get {clock.frame}
         set {if clock.frame != newValue {clock.frame=newValue}}
@@ -166,8 +180,18 @@ final class Bridge: @unchecked Sendable {
     @Published var snap = true
     @Published var paths = false
     @Published var pixels = false
+    @Published var grid = UserDefaults.standard.bool(forKey:"grid") {didSet {UserDefaults.standard.set(grid,forKey:"grid")}}
+    @Published var gridDivisions = max(2,UserDefaults.standard.integer(forKey:"gridDivisions") == 0 ? 6:UserDefaults.standard.integer(forKey:"gridDivisions")) {
+        didSet {UserDefaults.standard.set(gridDivisions,forKey:"gridDivisions")}
+    }
+    /// The big-word palette: at most five sRGB colours, all editable.
+    @Published var palette:[[Double]] = Studio.loadPalette() {
+        didSet {UserDefaults.standard.set(palette,forKey:"bigWordPalette")}
+    }
     @Published var zoom = 1.0
     @Published var pan = CGSize.zero
+    /// Preview width in points at Fit, measured by the canvas.
+    var fitWidth = 1.0
     @Published var search = ""
     @Published var section = "Transcript"
     @Published var side = true
@@ -180,6 +204,16 @@ final class Bridge: @unchecked Sendable {
     var removalLabel=""
     @Published var editorial=Editorial()
     @Published var wordIndex=0
+    @Published var wordScope=false
+    @Published var scriptRange:ClosedRange<Int>?
+    @Published var newTitleStyle="Stack"
+    /// Where Review adds titles: "timeline" (the open timeline) or "copy".
+    @Published var destination="timeline"
+    /// Timeline key whose drafts survive the next refresh after Typevelle itself edited it.
+    var carry:String?
+    /// Shown after the refresh that follows adding titles.
+    var pendingNote:String?
+    @Published var inspectorTab="Text"
     @Published var overlap=12
     @Published var presets=[Preset]()
     @Published var presetName=""
@@ -195,7 +229,7 @@ final class Bridge: @unchecked Sendable {
     var approved: [Draft] { linkedPlan }
     func select(_ i: Int) {
         guard drafts.indices.contains(i) else { return }
-        playing = false; wordIndex=0; index = i; frame = drafts[i].layers.isEmpty ? drafts[i].entrance.last : max(0,drafts[i].exit.first-1)
+        playing = false; wordIndex=0; wordScope=false; index = i; frame = drafts[i].layers.isEmpty ? drafts[i].entrance.last : max(0,drafts[i].exit.first-1)
     }
     func manual(_ cue: Cue? = nil) {
         let lo = context?.start ?? 0, hi = context?.stop ?? 100000
@@ -221,11 +255,13 @@ final class Bridge: @unchecked Sendable {
             pendingReceipt=nil
             req.confirmed=true
         }
-        if op=="generate" { req.titles=approved; req.confirmed=true }
+        if op=="generate" { req.titles=approved; req.confirmed=true; req.destination=destination }
         if op=="seek" { req.frame=selected.start }
         req.text=text; req.kind=kind
         busy=true; generating=op=="generate"
-        status = generating ? "Generating on a review copy…" : "Reading Resolve…"
+        status = generating ? (destination=="copy" ? "Adding titles to a copy of this timeline…" : "Adding titles to this timeline…") : "Reading Resolve…"
+        let sent=generating ? Set(approved.map(\.id)) : []
+        let inPlace=generating && destination=="timeline"
         let bridge=Bridge(); worker=bridge
         let request = req
         Task {
@@ -234,7 +270,24 @@ final class Bridge: @unchecked Sendable {
                 let data = try await Task.detached { try bridge.call(request) }.value
                 let decoder=JSONDecoder()
                 let reply=try decoder.decode(Reply.self,from:data)
-                if let issue=reply.error { status=issue;showIssue=generating || op=="remove";return }
+                if let issue=reply.error {
+                    status=issue;showIssue=generating || op=="remove"
+                    if inPlace {carry=context?.key}
+                    return
+                }
+                if inPlace {
+                    // These titles now exist in Resolve. Leave them out of the next
+                    // review so they aren't added twice, and keep the plan when the
+                    // timeline's fingerprint changes on refresh.
+                    for i in drafts.indices where sent.contains(drafts[i].id) {
+                        drafts[i].approved=false;drafts[i].reason="Added to Resolve"
+                    }
+                    carry=context?.key
+                    saveDrafts()
+                    pendingNote=(reply.message ?? "Added titles").replacingOccurrences(of:" Refresh to inspect.",with:"")
+                    DispatchQueue.main.async {self.run("read")}
+                    return
+                }
                 if op=="inspectRemoval",let receipt=reply.receipt,let detail=reply.message {
                     pendingReceipt=receipt;removalLabel=detail;confirmRemoval=true
                     status="Verified Typevelle clip receipt"
@@ -243,10 +296,21 @@ final class Bridge: @unchecked Sendable {
                     let changed=next.token != context?.token
                     if changed {saveDrafts()}
                     let previousCues=context?.cues
+                    let previous=context
                     context=next
+                    let keep=changed && carry != nil && carry==next.key && previous?.key==next.key &&
+                        previous?.fps==next.fps && previous?.start==next.start
+                    carry=nil
+                    if keep {
+                        markPlaced()
+                        saveDrafts()
+                        status=pendingNote ?? next.warnings.first ?? "Connected · \(next.project)"
+                        pendingNote=nil
+                        return
+                    }
                     if changed {
                         defer {history=History()}
-                        playing=false;sequence=false;reference=nil; referenceFrame=nil
+                        playing=false;sequence=false;reference=nil; referenceFrame=nil;scriptRange=nil
                         index=0
                         var item=Draft()
                         item.start=max(next.start,min(next.playhead,next.stop-96))
@@ -261,12 +325,21 @@ final class Bridge: @unchecked Sendable {
                             editorial=saved.analysis;select(saved.selected)
                             if !selected.layers.isEmpty { frame=max(0,selected.exit.first-1) }
                             if let cues=saved.imported {context?.cues=cues}
+                        } else if let url=try? Store.revisions(next).first,
+                                  let saved=Store.restoreToken(url.deletingPathExtension().lastPathComponent,in:Store.folder),
+                                  case let kept=Store.recover(saved,for:next), !kept.isEmpty {
+                            // The timeline was edited in Resolve. Bring the plan back
+                            // without approvals, since speech may have moved.
+                            editorial=saved.analysis;drafts=kept;select(0);markPlaced()
+                            status="Timeline changed in Resolve · kept \(kept.count) titles. Check their timing, then include them again."
+                            return
                         } else {
                             editorial=Editorial();drafts=[item]; select(0)
                         }
                     }
+                    markPlaced()
                     if !changed,let old=previousCues,["srt","vtt","json"].contains(old.first?.provider ?? "") {context?.cues=old}
-                    status=next.warnings.first ?? (next.lab ? "Connected to the disposable lab" : "Read-only timeline")
+                    status=next.warnings.first ?? (next.writable ? "Connected · \(next.project)" : "Read-only project")
                 } else if let b64=reply.image, let bytes=Data(base64Encoded:b64), let img=NSImage(data:bytes) {
                     reference=img; referenceFrame=reply.frame; status="Resolve still · frame \(reply.frame ?? 0)"
                 } else if let cues=reply.cues {
@@ -276,5 +349,31 @@ final class Bridge: @unchecked Sendable {
                 } else { status=reply.message ?? "Ready" }
             } catch { status="Bridge unavailable. Check local Python and Resolve scripting." }
         }
+    }
+}
+extension Studio {
+    /// Titles that match a clip Typevelle placed are shown as added and left out of
+    /// reviews, so they're never added twice.
+    func markPlaced() {
+        guard let placed=context?.placed,!placed.isEmpty else {return}
+        // Match on start frame: a title trimmed or extended in Resolve is still the same title.
+        let starts=Set(placed.compactMap(\.first))
+        for i in drafts.indices where starts.contains(drafts[i].start) && drafts[i].reason != "Added to Resolve" {
+            drafts[i].approved=false;drafts[i].reason="Added to Resolve"
+        }
+    }
+}
+extension Studio {
+    static let paletteLimit=5
+    static let defaultPalette:[[Double]]=[[1,1,1],[0.827,0.675,0.486],[0.557,0.663,0.808],[0.831,0.482,0.482]]
+    static func loadPalette()->[[Double]] {
+        let d=UserDefaults.standard
+        if let saved=d.array(forKey:"bigWordPalette") as? [[Double]] {return Array(saved.prefix(paletteLimit))}
+        // First run after the change: keep any custom colours from the old list.
+        var result=defaultPalette
+        for rgb in (d.array(forKey:"bigWordSwatches") as? [[Double]]) ?? [] where result.count<paletteLimit && !result.contains(rgb) {
+            result.append(rgb)
+        }
+        return result
     }
 }

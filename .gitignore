@@ -1,3 +1,19 @@
-__pycache__/
+# Private lab media, transcripts, IDs and render checks. Never commit.
 .local/
+
+# Build and packaging output (scripts/build.sh, scripts/package.sh)
+dist/
+*.app/
+*.zip
+*.zip.sha256
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# macOS and editors
 .DS_Store
+.swiftpm/
+.vscode/
+.idea/

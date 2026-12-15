@@ -1,4 +1,4 @@
-"""Bounded, append-only generation on a freshly duplicated timeline."""
+"""Bounded, append-only generation onto new Typevelle tracks of one timeline."""
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 import json
@@ -27,6 +27,39 @@ def allocate(ranges: list[tuple[int, int]]) -> list[int]:
             ends[lane] = stop
         lanes[index] = lane
     return lanes
+
+
+def place(ranges: list[tuple[int, int]], reuse: dict[int, list[tuple[int, int]]]) -> list[tuple[str, int]]:
+    """Put each title on a reusable track with room, else on a new lane.
+
+    Returns ("track", index) for an existing Typevelle track, or ("new", lane)
+    where lanes count new tracks from zero with the fewest lanes possible."""
+    busy = {track: sorted(spans) for track, spans in reuse.items()}
+    result: list[tuple[str, int] | None] = [None]*len(ranges)
+    leftover = []
+    for index in sorted(range(len(ranges)), key=lambda i: ranges[i]):
+        start, stop = ranges[index]
+        if start < 0 or stop <= start:
+            raise ValueError("Invalid title bounds")
+        track = next((t for t in sorted(busy) if all(stop <= a or start >= b for a, b in busy[t])), None)
+        if track is None:
+            leftover.append(index)
+        else:
+            busy[track].append((start, stop))
+            result[index] = ("track", track)
+    for index, lane in zip(leftover, allocate([ranges[i] for i in leftover])):
+        result[index] = ("new", lane)
+    return result
+
+
+def track_name(existing: set[str]) -> str:
+    """The first unused name in the TYPEVELLE — Titles series."""
+    n = 1
+    while True:
+        name = "TYPEVELLE — Titles" + (f" {n:02}" if n > 1 else "")
+        if name not in existing:
+            return name
+        n += 1
 
 
 def inventory(t):
@@ -100,14 +133,14 @@ def remove(manager, owned: Owned, journal: Journal, *, confirmed: bool):
             "Missing or edited title. Kept in place")
     journal.log("removing", clip=owned.clip)
     guard(manager, ids)
-    require(t.DeleteClips(matches, False), "Removal uncertain. Inspect copy")
+    require(t.DeleteClips(matches, False), "Removal uncertain. Inspect the timeline")
     del before[owned.clip]
     require(inventory(t) == before, "Could not verify non-ripple removal")
     journal.log("removed", clip=owned.clip)
 
 
 class Batch:
-    def __init__(self, app, ids, journal):
+    def __init__(self, app, ids, journal, reuse=None):
         self.manager = app.GetProjectManager()
         self.ids = ids
         self.journal = journal
@@ -118,6 +151,7 @@ class Batch:
         self.expected = inventory(self.t)
         self.settings = self.t.GetSettings()
         self.base = self.t.GetTrackCount("video")
+        self.reuse = dict(reuse or {})
         self.journal.log("bound", project=ids[0], timeline=ids[1])
 
     def check(self):
@@ -152,19 +186,20 @@ class Batch:
                 try:
                     guard(self.manager, self.ids)
                     require(self.t.SetTrackLock(kind, lane, False) and not self.t.GetIsTrackLocked(kind, lane),
-                            "Check track locks on copy")
+                            "Check track locks on the timeline")
                     self.journal.log("restored", kind=kind, lane=lane)
                 except Exception as exc:
                     self.pending_locks.append((kind,lane))
                     self.journal.log("restore_pending",kind=kind,lane=lane,error=type(exc).__name__)
             if self.pending_locks and not failed:
-                raise RuntimeError("Check protected tracks on the review copy")
+                raise RuntimeError("Check protected tracks on the timeline")
 
     def _run(self, titles, render, cancelled):
         t = self.t
         fps = rate(self.settings["timelineFrameRate"])
         drop = self.settings["timelineDropFrameTimecode"] == "1"
-        lanes = allocate([(q.start, q.stop) for q in titles])
+        targets = place([(q.start, q.stop) for q in titles], self.reuse)
+        names = {t.GetTrackName("video", n) for n in range(1, self.base+1)}
         require(all(t.GetStartFrame() <= q.start < q.stop <= t.GetEndFrame() for q in titles),
                 "Title outside timeline")
         original = t.GetCurrentTimecode()
@@ -175,14 +210,16 @@ class Batch:
                 require(t.SetCurrentTimecode(original), "Cannot restore playhead")
                 self.journal.log("cancelled", verified=len(self.receipts))
                 return False
-            lane = self.base+1+lanes[i]
-            while created <= lanes[i]:
+            kind, slot = targets[i]
+            lane = slot if kind == "track" else self.base+1+slot
+            while kind == "new" and created <= slot:
                 guard(self.manager, self.ids)
                 require(t.GetTrackCount("video") == self.base+created and t.AddTrack("video"),
                         "Unable to allocate dedicated video track")
                 created += 1
                 track = self.base+created
-                name = "TYPEVELLE — Titles" + (f" {created:02}" if created > 1 else "")
+                name = track_name(names)
+                names.add(name)
                 guard(self.manager, self.ids)
                 require(t.GetTrackCount("video") == track and not t.GetItemListInTrack("video", track)
                         and t.SetTrackName("video", track, name), "Track changed")
@@ -196,7 +233,7 @@ class Batch:
             require(t.GetSettings() == self.settings, "Timeline settings changed")
             require(t.GetCurrentTimecode() == tc and t.GetEndFrame() == tail, "Playhead moved")
             clip = t.InsertFusionTitleIntoTimeline("Text+")
-            require(clip and clip.GetStart() == tail, "Unexpected insertion. Inspect copy")
+            require(clip and clip.GetStart() == tail, "Unexpected insertion. Inspect the timeline")
             uid = clip.GetUniqueId()
             self.journal.log("staged", index=i, clip=uid)
             require(uid and uid not in self.expected and not clip.GetMediaPoolItem(), "Unexpected media")
@@ -254,6 +291,29 @@ def find_receipt(folder: Path, ids: tuple[str,str], uid: str) -> tuple[Journal, 
                 candidates.append((journal,owned))
     require(len(candidates)==1, "No unique Typevelle receipt for this clip. Nothing removed.")
     return candidates[0]
+
+
+def owned_clips(folder: Path, ids: tuple[str,str]) -> set[str]:
+    """Clip IDs Typevelle verified on this timeline and hasn't removed, from local receipts."""
+    owned, gone = set(), set()
+    for path in folder.glob("*.jsonl"):
+        if not re.fullmatch("[a-f0-9]{32}\\.jsonl", path.name) or path.is_symlink():
+            continue
+        if path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077:
+            continue
+        try:
+            with path.open() as file:
+                if json.loads(next(file)) != dict(event="bound",project=ids[0],timeline=ids[1]):
+                    continue
+                for line in file:
+                    row = json.loads(line)
+                    if row.get("event") == "verified" and (row.get("project"),row.get("timeline")) == ids:
+                        owned.add(row.get("clip"))
+                    elif row.get("event") in ("removing","removed"):
+                        gone.add(row.get("clip"))
+        except (OSError, StopIteration, ValueError):
+            continue
+    return owned-gone
 
 
 def selected_receipt(manager, folder, ids):

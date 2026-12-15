@@ -2,13 +2,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
-from typevelle.jobs import allocate, remove, guard, Owned, Journal
+from typevelle.jobs import allocate, place, track_name, remove, guard, Owned, Journal
 
 
 class Jobs(TestCase):
     def test_lanes(self):
         self.assertEqual(allocate([(9,12),(1,5),(4,10),(5,9)]), [0,0,1,0])
         self.assertEqual(allocate([(1,2)]*4), [0,1,2,3])
+        # Reused tracks take titles that fit; the rest get new lanes.
+        self.assertEqual(place([(10,20),(15,25),(30,40)], {4:[(0,12)]}),
+                         [("new",0),("track",4),("track",4)])
+        self.assertEqual(place([(1,5)], {}), [("new",0)])
+        self.assertEqual(track_name({"TYPEVELLE — Titles","TYPEVELLE — Titles 02"}), "TYPEVELLE — Titles 03")
+        self.assertEqual(track_name({"Video 1"}), "TYPEVELLE — Titles")
         with self.assertRaises(ValueError):
             allocate([(1,1)])
 

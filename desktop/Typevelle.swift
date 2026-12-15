@@ -32,6 +32,18 @@ import UniformTypeIdentifiers
                 Button("Undo Draft Edit"){model.undoDraft()}.keyboardShortcut("z")
                 Button("Redo Draft Edit"){model.undoDraft(redo:true)}.keyboardShortcut("z",modifiers:[.command,.shift])
             }
+            CommandGroup(after:.toolbar) {
+                Button("Zoom In"){model.zoomIn()}.keyboardShortcut("=")
+                Button("Zoom Out"){model.zoomOut()}.keyboardShortcut("-")
+                Button("Zoom to Fit"){model.zoomToFit()}.keyboardShortcut("0")
+                Button("Actual Pixels"){model.zoomToActual()}.keyboardShortcut("1")
+                Divider()
+            }
+            CommandMenu("Titles") {
+                Button("Suggest Titles"){model.analyze()}.keyboardShortcut("t",modifiers:[.command,.shift])
+                Divider()
+                ForEach(BulkEdit.allCases,id:\.self){edit in Button(edit.rawValue){model.batchEdit(edit)}}
+            }
             CommandMenu("Studio") {
                 Button("Search Transcript"){
                     if model.compact {model.toggleLayout()}
@@ -39,9 +51,9 @@ import UniformTypeIdentifiers
                 }.keyboardShortcut("f")
                 Button("Open White Stack Study"){model.study()}
                 Button("Recover Previous Drafts"){model.revisit()}
-                    .disabled(model.busy || model.context?.lab != true)
+                    .disabled(model.busy || model.context?.writable != true)
                 Button("Archive Older Plan Cache…"){model.confirmArchive=true}
-                    .disabled(model.busy || model.context?.lab != true)
+                    .disabled(model.busy || model.context?.writable != true)
                 Button("Save Plan"){model.saveDrafts()}.keyboardShortcut("s")
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
                 Button("New Title"){model.manual()}.keyboardShortcut("n")
@@ -49,8 +61,8 @@ import UniformTypeIdentifiers
                     var copy=model.selected;copy.id=UUID();copy.nextTitle=nil;copy.handoff=nil;copy.y=clamp(copy.y+0.08)
                     model.drafts.append(copy);model.select(model.drafts.count-1)
                 }.keyboardShortcut("d")
-                Button("Remove Selected Resolve Title…"){model.run("inspectRemoval")}
-                    .disabled(model.busy || model.context?.lab != true)
+                Button("Remove Selected Typevelle Title…"){model.run("inspectRemoval")}
+                    .disabled(model.busy || model.context?.writable != true)
                 Button("Toggle Compact"){model.toggleLayout()}.keyboardShortcut("m",modifiers:[.command,.shift])
             }
         }
@@ -69,118 +81,14 @@ extension Studio {
             win.setFrame(win.constrainFrameRect(rect,to:win.screen),display:true,animate:true)
         }
     }
-    func loadTranscript() {
-        let panel=NSOpenPanel()
-        panel.allowedContentTypes=["srt","vtt","json"].compactMap{UTType(filenameExtension:$0)}
-        if panel.runModal() == .OK, let url=panel.url {
-            do {
-                guard try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0 < 8_000_000 else {
-                    status="File too large"; return
-                }
-                run("import",text:try String(contentsOf:url,encoding:.utf8),kind:url.pathExtension.lowercased())
-            } catch {status="Could not read UTF-8 transcript"}
-        }
-    }
 }
 struct SidePanel:View {
-    @FocusState var searching:Bool
-    @State var settings=false
     @ObservedObject var model:Studio
     var body:some View {
-        VStack(alignment:.leading,spacing:10) {
-            HStack {
-                Menu("Titles") {
-                    ForEach(BulkEdit.allCases,id:\.self){edit in
-                        Button(edit.rawValue){model.batchEdit(edit)}
-                    }
-                }.fixedSize().help("Copy from selection to included titles. Changed drafts need fresh approval.")
-                Text("\(model.drafts.count)").foregroundStyle(.secondary)
-                Spacer()
-                SymbolButton("minus","Remove draft"){model.deleteSelected()}
-                SymbolButton("plus","Add at playhead"){model.manual()}
-            }
-            ScrollView {
-                LazyVStack(spacing:3) {
-                    ForEach(Array(model.drafts.enumerated()),id:\.element.id) { i,item in
-                        HStack {
-                            Button {model.drafts[i].approved.toggle()} label:{
-                                Image(systemName:item.approved ? "checkmark.square.fill" : "square")
-                            }.buttonStyle(.plain).accessibilityLabel("Include title")
-                            VStack(alignment:.leading,spacing:3) {
-                                Text(verbatim:item.layers.isEmpty ? item.text : item.layers.map(\.text).joined(separator:" ")).lineLimit(2)
-                                Text("\(item.start)   ·   \(item.reason)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                        }.padding(8).background(i==model.index ? Color.steel.opacity(0.18):.clear,in:RoundedRectangle(cornerRadius:5))
-                            .contentShape(Rectangle()).onTapGesture {model.select(i)}
-                    }
-                }
-            }.frame(minHeight:80,maxHeight:210)
-            Divider()
-            if model.section=="Transcript" {
-                HStack {
-                    Text("Dialogue").fontWeight(.semibold);Spacer()
-                    SymbolButton("square.and.arrow.down","Import SRT, VTT or JSON"){model.loadTranscript()}
-                }
-                Picker("Source",selection:$model.track) {
-                    Text("Enabled audio").tag(0)
-                    ForEach(model.context?.tracks ?? [],id:\.index){track in Text("A\(track.index)  \(track.name)").tag(track.index)}
-                }.labelsHidden().disabled(model.studying).onChange(of:model.track){_,_ in model.run("read")}
-                HStack {
-                    Picker("Mode",selection:$model.editorial.mode) {
-                        ForEach(Editorial.modes,id:\.self){Text($0).tag($0)}
-                    }.labelsHidden()
-                    Button("Analyze"){model.analyze()}
-                }
-                Button("Range and analysis settings…"){settings=true}
-                    .sheet(isPresented:$settings){AnalysisSettings(model:model)}
-                TextField("Search transcript",text:$model.search).focused($searching)
-                    .onChange(of:model.searchRequest,initial:true){_,n in if n>0 {searching=true}}
-                    .onExitCommand {model.search="";searching=false}
-                ScrollView {
-                    LazyVStack(alignment:.leading,spacing:4) {
-                        ForEach(Array((model.context?.cues ?? []).enumerated()),id:\.offset) { _,cue in
-                            if model.search.isEmpty || cue.text.localizedCaseInsensitiveContains(model.search) {
-                                Button {model.manual(cue)} label:{
-                                    HStack {
-                                        Text("\(cue.start)").monospacedDigit().foregroundStyle(Color.steel)
-                                        Text(verbatim:cue.text).multilineTextAlignment(.leading)
-                                        Spacer()
-                                    }.contentShape(Rectangle()).padding(.vertical,4)
-                                }.buttonStyle(.plain).help("Add \(cue.precision)-timed title")
-                            }
-                        }
-                    }
-                }
-                Text(model.context?.cues.first?.provider ?? "No dialogue loaded").font(.caption).foregroundStyle(.secondary)
-            } else if model.section=="Design" {
-                Text("Composition").fontWeight(.semibold)
-                Toggle("Safe areas",isOn:$model.guides)
-                Toggle("Snap to guides",isOn:$model.snap)
-                Toggle("Motion paths",isOn:$model.paths)
-                Button("Center title") {model.selected.x=0.5;model.selected.y=0.5}
-                Button("Remove reference") {model.reference=nil}
-                Spacer()
-            } else if model.section=="Presets" {
-                TextField("Preset name",text:$model.presetName)
-                Button("Save selected style"){model.savePreset()}
-                Divider()
-                PresetBrowser(model:model)
-                Text("Includes type, position and motion. Timing scales to the selected duration.")
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("Entrance").fontWeight(.semibold)
-                ForEach(Stage.kinds,id:\.self) { k in
-                    Button {model.selected.entrance.kind=k; model.frame=0; model.playing=true} label:{
-                        HStack {
-                            Image(systemName:k==model.selected.entrance.kind ? "checkmark.circle.fill":"circle")
-                            Text(k.capitalized);Spacer()
-                        }.padding(4).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-                Spacer()
-            }
-        }.padding(12).background(Color.surface)
+        VSplitView {
+            ScriptPanel(model:model).padding(12).frame(minHeight:220,maxHeight:.infinity)
+            TitleList(model:model).padding(12).frame(minHeight:120,idealHeight:210)
+        }.background(Color.surface)
     }
 }
 struct Workspace:View {
@@ -193,11 +101,7 @@ struct Workspace:View {
             }
             if !model.compact {
                 Divider().frame(height:16)
-                SymbolButton("sidebar.left","Toggle sidebar"){model.side.toggle()}
-                Picker("Workspace",selection:$model.section) {
-                    ForEach(["Transcript","Design","Animations","Presets"],id:\.self){Text($0).tag($0)}
-                }.labelsHidden().pickerStyle(.segmented).frame(width:320)
-                    .onChange(of:model.section){_,_ in model.side=true}
+                SymbolButton("sidebar.left","Show or hide script and titles"){model.side.toggle()}
             }
             Spacer()
             if let c=model.context {
@@ -212,18 +116,42 @@ struct Workspace:View {
     }
     var tools:some View {
         HStack {
-            SymbolButton("camera","Grab current Resolve frame"){model.run("reference")}.disabled(model.studying)
-            SymbolButton("scope","Seek Resolve to selected title"){model.run("seek")}.disabled(model.context?.lab != true)
+            SymbolButton("camera","Show the current Resolve frame behind the preview"){model.run("reference")}.disabled(model.studying || model.busy)
+            SymbolButton("scope","Move Resolve's playhead to this title"){model.run("seek")}.disabled(model.studying || model.busy)
             Divider().frame(height:16)
-            Button("Fit"){model.zoom=1;model.pan = .zero}.buttonStyle(.plain)
-            SymbolButton("minus.magnifyingglass","Zoom out"){model.zoom=max(0.25,model.zoom/1.25)}
-            Text("\(Int(model.zoom*100))%").monospacedDigit().foregroundStyle(.secondary)
-            SymbolButton("plus.magnifyingglass","Zoom in"){model.zoom=min(8,model.zoom*1.25)}
+            Button("Fit"){model.zoomToFit()}.buttonStyle(.plain).font(.system(size:13)).frame(height:24)
+                .foregroundStyle(model.fitted ? Color.steel:.primary)
+                .help("Fit the whole frame between the side panels (⌘0)")
+            SymbolButton("minus.magnifyingglass","Zoom out (⌘−)"){model.zoomOut()}
+                .disabled(model.zoom<=Studio.zoomRange.lowerBound)
+            Menu(model.zoomLabel) {
+                Button("Fit to window"){model.zoomToFit()}
+                Button("Actual pixels (100%)"){model.zoomToActual()}
+                Divider()
+                ForEach([0.25,0.5,2.0],id:\.self) { f in
+                    Button("\(Int(f*100))% of actual"){
+                        let screen=NSScreen.main?.backingScaleFactor ?? 2
+                        model.setZoom(f*Double(model.context?.width ?? 1920)/max(1,model.fitWidth*screen))
+                    }
+                }
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().monospacedDigit()
+                .help("Zoom level. 100% shows actual timeline pixels.")
+            SymbolButton("plus.magnifyingglass","Zoom in (⌘+)"){model.zoomIn()}
+                .disabled(model.zoom>=Studio.zoomRange.upperBound)
             Spacer()
-            Toggle(isOn:$model.guides){Image(systemName:"viewfinder")}.help("Safe areas")
-            Toggle(isOn:$model.snap){Image(systemName:"dot.scope")}.help("Snap to guides")
-            Toggle(isOn:$model.paths){Image(systemName:"point.topleft.down.to.point.bottomright.curvepath")}.help("Motion path")
-        }.toggleStyle(.button).padding(.horizontal,12).frame(height:35)
+            ToggleIcon("viewfinder","Safe areas",isOn:$model.guides)
+            ToggleIcon("dot.scope","Snap to guides",isOn:$model.snap)
+            ToggleIcon("squareshape.split.3x3","Snapping grid inside the title-safe area",isOn:$model.grid)
+            if model.grid {
+                Menu("\(model.gridDivisions)×\(model.gridDivisions)") {
+                    ForEach([2,4,6,8,12],id:\.self){n in Button("\(n) × \(n)"){model.gridDivisions=n}}
+                }.menuStyle(.borderlessButton).fixedSize().monospacedDigit().help("Grid size")
+            }
+            ToggleIcon("point.topleft.down.to.point.bottomright.curvepath","Motion path",isOn:$model.paths)
+            if model.reference != nil {
+                SymbolButton("photo.badge.minus","Remove Resolve frame from the background"){model.reference=nil}
+            }
+        }.padding(.horizontal,12).frame(height:35)
     }
     var footer:some View {
         HStack {
@@ -233,7 +161,7 @@ struct Workspace:View {
             if model.generating {
                 Button("Cancel"){model.worker?.cancel()}
             } else {
-                Button("Review  ·  \(model.includedCount)"){model.review=true}
+                Button("Add to Resolve  ·  \(model.includedCount)"){model.review=true}
                     .disabled(model.includedCount==0 || model.busy)
                     .buttonStyle(.borderedProminent).tint(Color.steel).foregroundStyle(.black)
             }
@@ -246,27 +174,24 @@ struct Workspace:View {
             if model.compact {
                 StageCanvas(model:model).frame(height:180)
                 HStack {
-                    Button("Analyze"){model.analyze()}
-                    SymbolButton("plus","Add title"){model.manual()}
+                    Button("Suggest"){model.analyze()}.help("Suggest titles from the script")
+                    SymbolButton("plus","New title at playhead"){model.manual()}
                     Picker("Title",selection:Binding(get:{model.index},set:{model.select($0)})) {
                         ForEach(model.drafts.indices,id:\.self){i in Text(model.drafts[i].text).tag(i)}
                     }.labelsHidden()
                     SymbolButton(model.playing ? "pause":"play","Play"){model.playing.toggle()}
                 }.padding(8)
-                Menu("Presets") {
-                    ForEach(model.presets+Preset.originals) {p in Button(p.name){model.apply(p)}}
-                }.padding(.horizontal,12)
                 Inspector(model:model)
                 MotionStrip(model:model).frame(height:0).clipped().hidden()
             } else {
                 HSplitView {
-                    if model.side {SidePanel(model:model).frame(minWidth:180,idealWidth:227,maxWidth:360)}
+                    if model.side {SidePanel(model:model).frame(minWidth:220,idealWidth:260,maxWidth:380)}
                     VStack(spacing:0) {
                         tools
                         StageCanvas(model:model)
                         MotionStrip(model:model)
                     }.frame(minWidth:396)
-                    if model.inspector {Inspector(model:model).frame(minWidth:248,idealWidth:268,maxWidth:350)}
+                    if model.inspector {Inspector(model:model).frame(minWidth:270,idealWidth:300,maxWidth:380)}
                 }
             }
             Divider()
@@ -278,7 +203,7 @@ struct Workspace:View {
             .alert("Archive prior revisions of this timeline?",isPresented:$model.confirmArchive) {
                 Button("Cancel",role:.cancel){}
                 Button("Archive") {
-                    guard let context=model.context,context.lab else {return}
+                    guard let context=model.context,context.writable else {return}
                     do {model.status="Archived \(try Store.retire(context)) prior revisions locally"}
                     catch {model.status="Check the archive in Application Support."}
                 }
@@ -287,7 +212,7 @@ struct Workspace:View {
                 Button("Keep",role:.cancel){model.pendingReceipt=nil}
                 Button("Remove",role:.destructive){model.run("remove")}
             } message:{
-                Text("\(model.removalLabel). This removes one clip from the active lab timeline. Fusion and placement matched the saved receipt. External effects may be undetectable. Draft undo cannot restore the clip.")
+                Text("\(model.removalLabel). This removes one Typevelle clip from the open timeline. Its contents and placement match what Typevelle added. Changes made elsewhere in Resolve may not be detected, and Typevelle's undo can't bring the clip back.")
             }
             .alert("Resolve operation stopped",isPresented:$model.showIssue) {
                 Button("OK",role:.cancel){}
@@ -299,35 +224,55 @@ struct Review:View {
     @ObservedObject var model:Studio
     var body:some View {
         let plan=Plan(model.context,model.approved)
+        let writable=model.context?.writable==true
+        let ready=writable && (1...300).contains(model.includedCount) && plan.entries.allSatisfy(\.available)
+            && !model.approved.contains(where:model.missingFonts)
         VStack(alignment:.leading,spacing:14) {
-            Text("Review titles · \(plan.lanes) new video tracks").font(.title2.weight(.medium))
-            Text(model.context?.name ?? "Offline").foregroundStyle(.secondary)
-            if model.includedCount>300 {Text("Include at most 300 titles per job.").foregroundStyle(Color.amberInk)}
+            VStack(alignment:.leading,spacing:4) {
+                Text("Add \(model.includedCount) title\(model.includedCount==1 ? "":"s") to Resolve").font(.title2.weight(.medium))
+                Text("\(model.context?.project ?? "Offline") · \(model.context?.name ?? "")").foregroundStyle(.secondary)
+            }
+            if model.includedCount>300 {Text("Include at most 300 titles at a time.").foregroundStyle(Color.amberInk)}
             if model.includedCount>100 && model.approved.contains(where:{$0.profile=="Cinematic" || $0.layers.count>1}) {
-                Text("Large plan with motion blur or layered titles. Test a short range before generating the whole timeline.").foregroundStyle(Color.amberInk)
+                Text("Large plan with motion blur or word stacks. Try a short range first.").foregroundStyle(Color.amberInk)
             }
             List(plan.entries) { entry in
                 let item=entry.title
                 HStack {
-                    VStack(alignment:.leading) {
+                    VStack(alignment:.leading,spacing:2) {
                         Text(verbatim:entry.display)
-                        Text("Lane \(entry.lane) · \(item.cost)  ·  \(entry.timingEvidence)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing:6) {
+                            Text("\(Stage.title(item.entrance.kind)) in, \(Stage.title(item.exit.kind)) out")
+                            if entry.directionLinked {Text("· follows previous exit").foregroundStyle(Color.steel)}
+                        }.font(.caption).foregroundStyle(.secondary)
                     }
-                        if entry.directionLinked {Text("Linked · \(item.entrance.angle,specifier:"%.1f")°").font(.caption).foregroundStyle(Color.steel)}
                     Spacer()
-                    Text("\(item.start) – \(item.stop)").monospacedDigit()
                     if model.missingFonts(item) {Text("Missing font").foregroundStyle(Color.amberInk)}
-                    if !entry.available {Image(systemName:"exclamationmark.triangle").foregroundStyle(Color.amberInk)}
+                    if !entry.available {Image(systemName:"exclamationmark.triangle").foregroundStyle(Color.amberInk).help("Outside the timeline or invalid timing")}
+                    Text(model.clock(item.start)).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
-            Text(model.context?.lab==true ? "Creates a new timeline copy in the lab. Existing timelines remain intact." : "Generation is limited to the approved Typevelle lab.")
+            Picker("Add to",selection:$model.destination) {
+                Text("This timeline").tag("timeline")
+                Text("A copy of this timeline").tag("copy")
+            }.pickerStyle(.radioGroup).disabled(!writable)
+            Group {
+                if !writable {
+                    Text(model.studying ? "This is the offline sample. Refresh Resolve to add titles to your timeline." :
+                            "This project is read-only for Typevelle. It adds titles only in local project libraries.")
+                } else if model.destination=="timeline" {
+                    Text("Puts titles on Typevelle's own “TYPEVELLE — Titles” tracks on top, adding a track only where titles overlap. Your clips, audio and other tracks aren't moved or changed. To remove a title later, select it in Resolve and choose Studio → Remove Selected Typevelle Title.")
+                } else {
+                    Text("Makes a copy of this timeline with the titles on new tracks. The original stays exactly as it is.")
+                }
+            }.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             HStack {
                 Button("Back"){model.review=false}.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Export JSON…"){model.exportPlan()}
-                Button("Generate on copy"){model.review=false; model.run("generate")}
-                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !plan.entries.allSatisfy(\.available) || model.approved.contains(where:model.missingFonts))
+                Button(model.destination=="copy" ? "Add to copy":"Add titles"){model.review=false; model.run("generate")}
+                    .keyboardShortcut(.defaultAction).disabled(!ready)
             }
-        }.padding(22).frame(width:640,height:450)
+        }.padding(22).frame(width:600,height:500)
     }
 }

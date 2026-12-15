@@ -14,7 +14,7 @@ from .discovery import ResolveReader, identity, target
 from .fusion import compile_stack, require
 from .stack import pieces
 from .imports import parse
-from .jobs import Batch, Journal, guard, inventory, selected_receipt, remove
+from .jobs import Batch, Journal, guard, inventory, selected_receipt, remove, owned_clips
 from .motion import frames, timecode
 from .probe import connect
 
@@ -27,12 +27,12 @@ def version(d):
     return sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def payload(d, lab):
+def payload(d, writable):
     return dict(project=d.project_name, name=d.name, token=version(d),
                 key=sha256(f"{d.project_id}:{d.uid}".encode()).hexdigest(),
                 width=d.width, height=d.height, pixel=d.pixel_aspect,
                 fps=float(d.fps), drop=d.drop, start=d.start, stop=d.stop,
-                playhead=frames(d.playhead, d.fps), warnings=list(d.warnings), lab=lab,
+                playhead=frames(d.playhead, d.fps), warnings=list(d.warnings), writable=writable,
                 tracks=[dict(index=t.index,name=t.name) for t in d.tracks if t.kind=="audio" and t.enabled],
                 cues=[dict(asdict(x),group=sha256(x.group.encode()).hexdigest()) for x in d.dialogue])
 
@@ -65,11 +65,19 @@ def execute(request):
     d = ResolveReader(app).read({track} if track else None)
     guard(manager, ids)
     require(ids == (d.project_id,d.uid), "Timeline changed")
-    binding = Path(__file__).parent.parent/"lab.id"
-    lab = (binding.is_file() and binding.read_text().strip() == sha256(d.project_id.encode()).hexdigest() and
-           (manager.GetCurrentProjectLibrary() or {}).get("ProjectLibraryType") == "Local")
+    # Writes need a local project library. Network and cloud libraries are
+    # shared with other editors and haven't been tested.
+    writable = (manager.GetCurrentProjectLibrary() or {}).get("ProjectLibraryType") == "Local"
     if op == "read":
-        result=payload(d,lab)
+        result=payload(d,writable)
+        # Ranges of titles Typevelle verified on this timeline, so the app can
+        # mark them as already added even after restarts or edits in Resolve.
+        owned = owned_clips(ROOT/"Jobs", ids)
+        result["placed"] = sorted([c.GetStart(), c.GetEnd()]
+                                  for n in range(1, t.GetTrackCount("video")+1)
+                                  for c in t.GetItemListInTrack("video", n) or [] if c.GetUniqueId() in owned)
+        if not writable:
+            result["warnings"].append("Read-only: Typevelle adds titles only in local project libraries.")
         try:
             catalog=app.Fusion().FontManager.GetFontList()
             result["fonts"]={k:sorted(v) for k,v in catalog.items() if k and v}
@@ -86,7 +94,6 @@ def execute(request):
         require(before==t.GetCurrentTimecode(),"Playhead moved. Capture again while stopped.")
         return dict(image=image, frame=frames(before, d.fps))
     if op == "seek":
-        require(lab,"Seeking is limited to the active lab.")
         f = request["frame"]
         require(type(f) is int and d.start <= f < d.stop, "Outside timeline")
         tc = timecode(f,d.fps,d.drop)
@@ -94,7 +101,7 @@ def execute(request):
         require(t.SetCurrentTimecode(tc) and t.GetCurrentTimecode()==tc, "Seek failed")
         return dict(frame=f)
     if op in ("inspectRemoval","remove"):
-        require(lab and not project.IsRenderingInProgress(),"Removal is limited to the idle lab.")
+        require(writable and not project.IsRenderingInProgress(),"Removal needs an idle, local project.")
         journal,owned,clip=selected_receipt(manager, ROOT/"Jobs",ids)
         digest=sha256(json.dumps(asdict(owned),sort_keys=True).encode()).hexdigest()
         if op=="inspectRemoval":
@@ -103,8 +110,10 @@ def execute(request):
                 "Selection changed. Nothing removed.")
         remove(manager,owned,journal,confirmed=True)
         return dict(message="Removed the selected title. Refresh to inspect.")
-    require(lab and request.get("confirmed") is True and not project.IsRenderingInProgress(),
-            "Only confirmed copies in the approved local lab are writable")
+    destination = request.get("destination", "copy")
+    require(destination in ("timeline", "copy"), "Unknown destination")
+    require(writable and request.get("confirmed") is True and not project.IsRenderingInProgress(),
+            "Confirm the review in an idle, local project before adding titles")
     require(d.pixel_aspect=="square" and 1 <= len(request["titles"]) <= 300,
             "Check pixel aspect and title count")
     titles = [composition(x) for x in request["titles"]]
@@ -117,15 +126,31 @@ def execute(request):
     require(app.OpenPage("edit"), "Open the Edit page")
     guard(manager,ids)
     require(version(ResolveReader(app).read({track} if track else None)) == version(d), "Stale plan")
+    # Resolve stages new titles on video track 1. A locked V1 makes insertion fail
+    # after new tracks exist, so refuse before writing anything.
+    require(not t.GetIsTrackLocked("video", 1), "Unlock video track 1 in Resolve, then try again")
     guard(manager,ids)
-    name = "TYPEVELLE — Review " + uuid4().hex[:6]
-    copy = t.DuplicateTimeline(name)
-    require(copy and copy.GetUniqueId()!=d.uid, "Could not create review copy")
-    new_ids = d.project_id, copy.GetUniqueId()
-    guard(manager,new_ids)
-    require(sorted(inventory(copy).values())==sorted(inventory(t).values()), "Unexpected copy contents")
+    if destination == "copy":
+        name = "TYPEVELLE — Review " + uuid4().hex[:6]
+        copy = t.DuplicateTimeline(name)
+        require(copy and copy.GetUniqueId()!=d.uid, "Could not create review copy")
+        new_ids = d.project_id, copy.GetUniqueId()
+        guard(manager,new_ids)
+        require(sorted(inventory(copy).values())==sorted(inventory(t).values()), "Unexpected copy contents")
+    else:
+        name = t.GetName()
+        new_ids = ids
+    # Reuse video tracks whose every clip Typevelle verified on this timeline.
+    # Track names alone never prove ownership.
+    target_timeline = target(manager)[1]
+    owned = owned_clips(ROOT/"Jobs", new_ids) if destination == "timeline" else set()
+    reuse = {}
+    for n in range(1, target_timeline.GetTrackCount("video")+1):
+        items = target_timeline.GetItemListInTrack("video", n) or []
+        if items and not target_timeline.GetIsTrackLocked("video", n) and all(c.GetUniqueId() in owned for c in items):
+            reuse[n] = [(c.GetStart(), c.GetEnd()) for c in items]
     journal = Journal(ROOT/"Jobs")
-    batch = Batch(app,new_ids,journal)
+    batch = Batch(app,new_ids,journal,reuse)
     def render(clip,title):
         compile_stack(clip,layers[id(title)])
     def cancel():
@@ -138,7 +163,7 @@ def execute(request):
         step=f"Inspect title {n+1} before retrying." if n<len(titles) else "Check final timeline state."
         locks=" Check locks on "+", ".join(f"{k} {i}" for k,i in batch.pending_locks)+"." if batch.pending_locks else ""
         raise RuntimeError(f"{name} stopped. Verified {n} of {len(titles)} in review order. {step}{locks} Job {journal.path.name}") from exc
-    return dict(message=f"{'Created' if completed else 'Cancelled after'} {len(batch.receipts)} titles on {name}. Refresh to inspect.")
+    return dict(message=f"{'Added' if completed else 'Cancelled after adding'} {len(batch.receipts)} title{'' if len(batch.receipts)==1 else 's'} to {name}. Refresh to inspect.")
 
 
 def main():

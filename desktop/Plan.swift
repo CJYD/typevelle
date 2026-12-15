@@ -72,41 +72,72 @@ extension Studio {
 struct AnalysisSettings:View {
     @ObservedObject var model:Studio
     @Environment(\.dismiss) var dismiss
+    var fps:Double {max(1,model.context?.fps ?? 24)}
+    func seconds(_ get:@escaping ()->Int?,_ set:@escaping (Int?)->Void,_ fallback:Double)->Binding<Double> {
+        Binding(get:{Double(get() ?? Int(fallback*fps))/fps},set:{set(min(36000,max(4,Int(($0*fps).rounded()))))})
+    }
+    var range:Binding<String> {
+        Binding(get:{
+            guard let c=model.context else {return "Whole timeline"}
+            let e=model.editorial
+            let minute=Int((60*fps).rounded())
+            if e.lower==nil && e.upper==nil {return "Whole timeline"}
+            if e.lower==c.start && e.upper==c.start+minute {return "First minute"}
+            return "Custom"
+        },set:{choice in
+            guard let c=model.context else {return}
+            let minute=Int((60*fps).rounded())
+            switch choice {
+            case "First minute": model.editorial.lower=c.start;model.editorial.upper=min(c.stop,c.start+minute)
+            case "Next minute from playhead":
+                model.editorial.lower=max(c.start,c.playhead);model.editorial.upper=min(c.stop,max(c.start,c.playhead)+minute)
+            default: model.editorial.lower=nil;model.editorial.upper=nil
+            }
+        })
+    }
     var body:some View {
         Form {
-            Stepper("\(model.editorial.density) titles per minute",value:$model.editorial.density,in:1...120)
-            Stepper("Up to \(model.editorial.maxWords) words",value:$model.editorial.maxWords,in:1...25)
-            Stepper("Gap \(model.editorial.gap,specifier:"%.2f") s",value:$model.editorial.gap,in:0...10,step:0.25)
-            Stepper("Lines · \(model.editorial.lines ?? 1)",value:Binding(get:{model.editorial.lines ?? 1},set:{model.editorial.lines=$0}),in:1...4)
-            HStack {
-                NumberBox("Min frames",Binding(get:{model.editorial.minimum ?? 4},set:{model.editorial.minimum=min(36000,max(4,$0))}))
-                NumberBox("Max",Binding(get:{model.editorial.maximum ?? 36000},set:{model.editorial.maximum=min(36000,max(4,$0))}))
-            }
-            HStack {
-                Text("Motion")
-                Slider(value:Binding(get:{model.editorial.intensity ?? 1},set:{model.editorial.intensity=$0}),in:0...2)
-                Text(model.editorial.intensity ?? 1,format:.percent)
-            }
-            if model.editorial.mode=="Captions" {
-                Toggle("Highlight spoken words",isOn:Binding(get:{model.editorial.highlight==true},set:{model.editorial.highlight=$0}))
-                Text("Captions follow all speech in range. Density and gap apply to ranked modes.").font(.caption)
-            }
-            TextField("Priority terms, comma separated",text:$model.editorial.terms)
-            if let context=model.context {
-                HStack {
-                    NumberBox("From",Binding(get:{model.editorial.lower ?? context.start},set:{model.editorial.lower=max(context.start,$0)}))
-                    NumberBox("Until",Binding(get:{model.editorial.upper ?? context.stop},set:{model.editorial.upper=min(context.stop,$0)}))
+            Section("Where") {
+                Picker("Range",selection:range) {
+                    Text("Whole timeline").tag("Whole timeline")
+                    Text("First minute").tag("First minute")
+                    Text("Next minute from playhead").tag("Next minute from playhead")
+                    if range.wrappedValue=="Custom" {Text("Custom").tag("Custom")}
                 }
-                HStack {
-                    Button("Full timeline"){model.editorial.lower=nil;model.editorial.upper=nil}
-                    Spacer()
-                    Button("Add range as title"){model.manualRange();dismiss()}
+                if let c=model.context,model.editorial.lower != nil || model.editorial.upper != nil {
+                    Text("\(model.clock(model.editorial.lower ?? c.start)) to \(model.clock(model.editorial.upper ?? c.stop))")
+                        .foregroundStyle(.secondary).monospacedDigit()
                 }
             }
+            Section("How many") {
+                Stepper("\(model.editorial.density) titles per minute",value:$model.editorial.density,in:1...120)
+                Stepper("At most \(model.editorial.maxWords) words each",value:$model.editorial.maxWords,in:1...25)
+                Stepper("At least \(model.editorial.gap,specifier:"%.2g") s between titles",value:$model.editorial.gap,in:0...10,step:0.25)
+            }
+            Section("Look") {
+                Stepper("\(model.editorial.lines ?? 1) line\((model.editorial.lines ?? 1)==1 ? "":"s") for one-line titles",
+                        value:Binding(get:{model.editorial.lines ?? 1},set:{model.editorial.lines=$0}),in:1...4)
+                LabeledContent("Shortest title") {
+                    Stepper("\(seconds({model.editorial.minimum},{model.editorial.minimum=$0},1.5).wrappedValue,specifier:"%.1f") s",
+                            value:seconds({model.editorial.minimum},{model.editorial.minimum=$0},1.5),in:0.5...10,step:0.5)
+                }
+                LabeledContent("Motion strength") {
+                    Slider(value:Binding(get:{model.editorial.intensity ?? 1},set:{model.editorial.intensity=$0}),in:0...2)
+                }
+                if model.editorial.mode=="Captions" {
+                    Toggle("Highlight each word as it's spoken",isOn:Binding(get:{model.editorial.highlight==true},set:{model.editorial.highlight=$0}))
+                }
+            }
+            Section("Priority words") {
+                TextField("For example: FX5, autofocus, price",text:$model.editorial.terms)
+                Text("Lines with these words are favoured.").font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
+                Button("Add whole range as one title"){model.manualRange();dismiss()}
+                    .disabled(model.editorial.lower==nil && model.editorial.upper==nil)
                 Spacer()
                 Button("Done"){model.saveDrafts();dismiss()}.keyboardShortcut(.defaultAction)
             }
-        }.padding(20).frame(width:420)
+        }.formStyle(.grouped).padding(8).frame(width:440)
     }
 }

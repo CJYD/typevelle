@@ -22,6 +22,8 @@ func eased(_ curve:String, _ u:Double) -> Double {
     case "overshoot": return 1+pow(u-1,2)*(2.5*u-1)
     case "back": return u*u*(2.5*u-1)
     case "spring": return 1-exp(-7*u)*cos(3 * .pi * u)
+    case "in-cubic": return u*u*u
+    case "in-exponential": return (pow(2,10*u)-1)/(pow(2,10)-1)
     default: return u
     }
 }
@@ -43,7 +45,44 @@ struct Pose {
         angle = (s.kind == "turn" ? (incoming ? 8 : -8)*a : 0) - item.sample("AngleZ",frame)
         tracking = item.sample("CharacterSpacing",frame)*(item.style.tracking + (s.kind == "tracking" ? 0.32*a : 0))
         let label=item.label(frame)
-        text = s.kind == "write" ? String(label.prefix(Int((clamp(1-a)*Double(label.count)).rounded()))) : label
+        let reveal=clamp(item.sample("End",frame)*(s.kind=="write" ? clamp(1-a):1))
+        text = reveal==1 ? label:String(label.prefix(Int((reveal*Double(label.count)).rounded())))
+    }
+}
+extension Studio {
+    /// Title-safe area: 10% in from each edge (the inner dashed guide).
+    static let safeInset=0.1
+    /// Nearest grid line inside the title-safe area.
+    func gridSnap(_ v:Double)->Double {
+        let n=Double(gridDivisions),span=1-2*Studio.safeInset
+        let k=((v-Studio.safeInset)/span*n).rounded()
+        return Studio.safeInset+span*min(n,max(0,k))/n
+    }
+    static let zoomRange=0.25...16.0
+    var fitted:Bool {abs(zoom-1)<0.001 && pan == .zero}
+    var zoomLabel:String {
+        return "\(Int((actualScale*100).rounded()))%"
+    }
+    /// Displayed pixels per timeline pixel, so 100% means actual size.
+    var actualScale:Double {
+        let screen=NSScreen.main?.backingScaleFactor ?? 2
+        return fitWidth*zoom*screen/Double(max(1,context?.width ?? 1920))
+    }
+    /// Zooms around the selected title so it stays where it is on screen.
+    func setZoom(_ value:Double) {
+        let next=min(Self.zoomRange.upperBound,max(Self.zoomRange.lowerBound,value))
+        let d=resolved(selected)
+        let aspect=context?.aspect ?? 16/9.0
+        let fx=(d.x-0.5)*fitWidth, fy=(d.y-0.5)*fitWidth/aspect
+        pan=CGSize(width:pan.width+fx*(zoom-next),height:pan.height+fy*(zoom-next))
+        zoom=next
+    }
+    func zoomIn() {setZoom(zoom*1.25)}
+    func zoomOut() {setZoom(zoom/1.25)}
+    func zoomToFit() {zoom=1;pan = .zero}
+    func zoomToActual() {
+        let screen=NSScreen.main?.backingScaleFactor ?? 2
+        setZoom(Double(context?.width ?? 1920)/max(1,fitWidth*screen))
     }
 }
 struct Artwork: View {
@@ -52,6 +91,7 @@ struct Artwork: View {
     let w,h:Double
     let selected:Bool
     let localFrame:Int
+    @ObservedObject var drag:CanvasDrag
     var word:Int?=nil
     @State private var origin:CGPoint?
     @State private var originalSize:Double?
@@ -62,32 +102,66 @@ struct Artwork: View {
         }
         return clamp(value)
     }
-    var drag:some Gesture {
-        DragGesture(minimumDistance:1).onChanged { v in
-            guard selected else { return }
-            if let word,model.wordIndex==word, NSEvent.modifierFlags.contains(.shift) {
-                let layer=model.selected.layers[word]
-                if origin==nil {origin=CGPoint(x:layer.dx,y:layer.dy)}
-                model.selected.words?[word].dx=origin!.x+v.translation.width/w
-                model.selected.words?[word].dy=origin!.y+v.translation.height/h
-                return
+    func groupTarget(_ t:CGSize)->CGPoint {
+        let o=origin ?? CGPoint(x:model.selected.x,y:model.selected.y)
+        let x=o.x+t.width/w, y=o.y+t.height/h
+        if model.grid && !NSEvent.modifierFlags.contains(.option) {return CGPoint(x:model.gridSnap(x),y:model.gridSnap(y))}
+        return CGPoint(x:snap(x,w),y:snap(y,h))
+    }
+    /// Moves one word when editing words, or with Shift held; otherwise the whole title.
+    var moving:Bool { word != nil && (model.wordScope || NSEvent.modifierFlags.contains(.shift)) }
+    var lastLayer:Int { model.selected.layers.count-1 }
+    var outlined:Bool {
+        selected && !model.playing && (word==nil || !model.wordScope || word==model.wordIndex)
+    }
+    var resizable:Bool {
+        selected && !model.playing && (word==nil || (model.wordScope ? word==model.wordIndex : word==lastLayer))
+    }
+    func pick() {
+        if let i=model.drafts.firstIndex(where:{$0.id==item.id}),i != model.index {model.select(i)}
+    }
+    var dragging:some Gesture {
+        DragGesture(minimumDistance:1,coordinateSpace:.named("stage")).onChanged { v in
+            guard selected else { pick();return }
+            if origin == nil {
+                if moving, let word, model.selected.layers.indices.contains(word) {
+                    if model.wordIndex != word || !model.wordScope {model.wordIndex=word;model.wordScope=true}
+                    let layer=model.selected.layers[word]
+                    origin=CGPoint(x:layer.dx,y:layer.dy);drag.word=word
+                } else {
+                    origin=CGPoint(x:model.selected.x,y:model.selected.y);drag.word=nil
+                }
+                drag.active=true
             }
-            if origin == nil { origin=CGPoint(x:model.selected.x,y:model.selected.y) }
-            let o=origin!
-            model.selected.x=snap(o.x+v.translation.width/w,w)
-            model.selected.y=snap(o.y+v.translation.height/h,h)
-        }.onEnded { _ in origin=nil }
+            if drag.word != nil {
+                drag.offset=v.translation
+            } else {
+                let o=origin!, target=groupTarget(v.translation)
+                drag.offset=CGSize(width:(target.x-o.x)*w,height:(target.y-o.y)*h)
+            }
+        }.onEnded { v in
+            defer {origin=nil;drag.reset()}
+            guard selected, let o=origin else {return}
+            if let i=drag.word {
+                model.selected.words?[i].dx=o.x+v.translation.width/w
+                model.selected.words?[i].dy=o.y+v.translation.height/h
+            } else {
+                let target=groupTarget(v.translation)
+                var d=model.selected;d.x=target.x;d.y=target.y;model.selected=d
+            }
+        }
     }
     var handle:some View {
         Rectangle().fill(Color.steel).frame(width:8,height:8)
             .contentShape(Rectangle().inset(by:-5))
-            .gesture(DragGesture().onChanged { v in
-                if originalSize == nil { originalSize=item.style.size }
+            .gesture(DragGesture(minimumDistance:0,coordinateSpace:.named("stage")).onChanged { v in
+                let whole = word==nil || !model.wordScope
+                if originalSize == nil { originalSize = whole ? model.sharedSize.wrappedValue : item.style.size }
                 let size=min(0.45,max(0.005,originalSize!+v.translation.width/w*0.4))
-                if let word {model.selected.words?[word].style.size=size}
-                else {model.selected.style.size=size}
+                if whole {model.sharedSize.wrappedValue=size}
+                else if let word {model.selected.words?[word].style.size=size}
             }.onEnded { _ in originalSize=nil })
-            .accessibilityLabel("Resize title")
+            .help("Drag to resize").accessibilityLabel("Resize")
     }
     var body:some View {
         let p = pose
@@ -105,19 +179,25 @@ struct Artwork: View {
         }
             .opacity(p.opacity).padding(5)
             .overlay {
-                if selected && (word==nil || word==model.wordIndex) && !model.playing {
-                    Rectangle().stroke(Color.steel.opacity(0.85),lineWidth:1)
+                if outlined {
+                    Rectangle().stroke(Color.steel.opacity(word != nil && !model.wordScope ? 0.45:0.9),
+                                       lineWidth:word != nil && model.wordScope ? 1.5:1)
                 }
             }
-            .contentShape(Rectangle()).gesture(drag)
+            .contentShape(Rectangle()).gesture(dragging)
+            .onTapGesture(count:2) {
+                pick()
+                if let word {model.focusWord(word);model.inspectorTab="Text"}
+            }
             .onTapGesture {
-                if let i=model.drafts.firstIndex(where:{$0.id==item.id}),i != model.index {model.select(i)}
-                if let word {model.wordIndex=word}
+                pick()
+                if let word,model.wordScope {model.wordIndex=word}
             }
             .overlay(alignment:.bottomTrailing) {
-                if selected && (word==nil || word==model.wordIndex) && !model.playing { handle.offset(x:4,y:4) }
+                if resizable { handle.offset(x:4,y:4) }
             }
             .rotationEffect(.degrees(p.angle)).position(x:p.x*w,y:p.y*h)
+            .offset(selected && drag.active && (drag.word == nil || drag.word == word) ? drag.offset : .zero)
     }
 }
 struct StageCanvas:View {
@@ -128,12 +208,23 @@ struct StageCanvas:View {
     }
     @ObservedObject var model:Studio
     @State private var panStart:CGSize?
+    @State private var pinchStart:Double?
     @FocusState private var focused:Bool
     func guides(_ w:Double,_ h:Double) -> some View {
         ZStack {
             ForEach([0.8,0.9],id:\.self) { scale in
                 Rectangle().stroke(.white.opacity(0.21),style:StrokeStyle(lineWidth:0.6,dash:[4,4]))
                     .frame(width:w*scale,height:h*scale)
+            }
+            if model.grid {
+                let n=model.gridDivisions
+                Path { line in
+                    for i in 0...n {
+                        let f=Studio.safeInset+(1-2*Studio.safeInset)*Double(i)/Double(n)
+                        line.move(to:CGPoint(x:f*w,y:Studio.safeInset*h));line.addLine(to:CGPoint(x:f*w,y:(1-Studio.safeInset)*h))
+                        line.move(to:CGPoint(x:Studio.safeInset*w,y:f*h));line.addLine(to:CGPoint(x:(1-Studio.safeInset)*w,y:f*h))
+                    }
+                }.stroke(Color.steel.opacity(0.35),lineWidth:0.6)
             }
             Path { line in
                 line.move(to:CGPoint(x:w/2,y:0));line.addLine(to:CGPoint(x:w/2,y:h))
@@ -145,7 +236,7 @@ struct StageCanvas:View {
         ZStack {
             Color.black
             if let img=model.reference { Image(nsImage:img).resizable().allowsHitTesting(false) }
-            if model.guides && !model.playing { guides(w,h) }
+            if (model.guides || model.grid) && !model.playing { guides(w,h) }
             if model.paths && !model.playing {
                 Path { line in
                     for f in [0,model.selected.entrance.last,model.selected.duration-1] {
@@ -162,27 +253,29 @@ struct StageCanvas:View {
                 if (selected && (!model.sequence || inRange)) || (item.approved && inRange) {
                     let effective=model.resolved(item)
                     if item.layers.isEmpty {
-                        Artwork(model:model,item:effective,w:w,h:h,selected:selected,localFrame:at-item.start)
+                        Artwork(model:model,item:effective,w:w,h:h,selected:selected,localFrame:at-item.start,drag:model.canvasDrag)
                     } else {
                         ForEach(Array(item.layers.enumerated()),id:\.element.id) { i,layer in
-                            Artwork(model:model,item:effective.child(layer,frame:at-item.start),w:w,h:h,selected:selected,localFrame:at-item.start,word:i)
+                            Artwork(model:model,item:effective.child(layer,frame:at-item.start),w:w,h:h,selected:selected,localFrame:at-item.start,drag:model.canvasDrag,word:i)
                         }
                     }
                 }
             }
-        }.frame(width:w,height:h).clipped()
+        }.frame(width:w,height:h).clipped().coordinateSpace(name:"stage")
     }
     var body:some View {
         GeometryReader { geo in
             let aspect=model.context?.aspect ?? 16/9.0
-            let pad:Double=model.compact ? 8 : 22
+            let pad:Double=model.compact ? 6 : 10
             let fit=max(1,min(geo.size.width-pad*2,(geo.size.height-pad*2)*aspect))
             let width=fit*model.zoom
+            let _=(model.fitWidth=fit)
             ZStack {
                 Color.bed
                 canvas(width,width/aspect).offset(model.pan)
             }.frame(width:geo.size.width,height:geo.size.height).clipped()
-                .focusable().focusEffectDisabled().focused($focused)
+                .focusable().focusEffectDisabled().focused($focused).defaultFocus($focused,true)
+                .onAppear {DispatchQueue.main.async {focused=true}}
                 .simultaneousGesture(TapGesture().onEnded { focused=true })
                 .gesture(DragGesture().onChanged { v in
                     if panStart==nil {panStart=model.pan}
@@ -192,6 +285,26 @@ struct StageCanvas:View {
                     let step:Double=press.modifiers.contains(.shift) ? 10 : 1
                     let dx=step/Double(model.context?.width ?? 1920)
                     let dy=step/Double(model.context?.height ?? 1080)
+                    if model.editingWord {
+                        let i=model.wordIndex
+                        switch press.key {
+                        case .leftArrow:model.selected.words?[i].dx-=dx
+                        case .rightArrow:model.selected.words?[i].dx+=dx
+                        case .upArrow:model.selected.words?[i].dy-=dy
+                        default:model.selected.words?[i].dy+=dy
+                        }
+                        return .handled
+                    }
+                    if model.grid {
+                        let cell=(1-2*Studio.safeInset)/Double(model.gridDivisions)*(press.modifiers.contains(.shift) ? 2:1)
+                        switch press.key {
+                        case .leftArrow:model.selected.x=model.gridSnap(model.selected.x-cell)
+                        case .rightArrow:model.selected.x=model.gridSnap(model.selected.x+cell)
+                        case .upArrow:model.selected.y=model.gridSnap(model.selected.y-cell)
+                        default:model.selected.y=model.gridSnap(model.selected.y+cell)
+                        }
+                        return .handled
+                    }
                     switch press.key {
                     case .leftArrow:model.selected.x=clamp(model.selected.x-dx)
                     case .rightArrow:model.selected.x=clamp(model.selected.x+dx)
@@ -201,8 +314,13 @@ struct StageCanvas:View {
                     return .handled
                 }
                 .onDeleteCommand {model.deleteSelected()}
+                .onExitCommand {model.wordScope=false}
                 .onKeyPress(.space) { model.playing.toggle();return .handled }
-                .onKeyPress("f") { model.pan = .zero; model.zoom=1;return .handled }
+                .onKeyPress("f") { model.zoomToFit();return .handled }
+                .simultaneousGesture(MagnifyGesture().onChanged { v in
+                    if pinchStart==nil {pinchStart=model.zoom}
+                    model.setZoom(pinchStart!*v.magnification)
+                }.onEnded { _ in pinchStart=nil })
                 .overlay(alignment:.topLeading) {
                     if !model.compact {
                         Text(model.reference == nil ? "Preview" : "Reference  ·  \(model.referenceFrame ?? 0)")
