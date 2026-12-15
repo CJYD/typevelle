@@ -161,6 +161,7 @@ final class Bridge: @unchecked Sendable {
     @Published var side = true
     @Published var inspector = true
     @Published var review = false
+    @Published var confirmArchive=false
     @Published var confirmRemoval=false
     var pendingReceipt:String?
     var removalLabel=""

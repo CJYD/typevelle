@@ -47,3 +47,13 @@ directory while Resolve still references its synthetic media.
   IDs and graph fingerprints. The lab package contains a hash of the bound
   project ID. Keep this package private. Reference stills are made in a
   temporary directory and displayed from memory.
+
+## Plan revisions
+
+Refresh loads an exact saved revision when available. Use Studio →
+Recover Previous Drafts to append compatible titles from the most recent
+different saved revision on the same lab timeline. An unchanged rate and
+origin are required. Inspect word timing and positions manually before
+including them. Archive Older Plan Cache moves earlier bound revisions
+to an Archived folder in Application Support. It keeps the current plan,
+other timelines, presets, receipts and legacy files without identity data.

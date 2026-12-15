@@ -46,6 +46,9 @@ struct Archive:Codable {
     var selected:Int
     var analysis:Editorial
     var imported:[Cue]?
+    var timelineKey:String?
+    var rate:Double?
+    var origin:Int?
 }
 struct Library:Codable {
     var schema=2
@@ -73,10 +76,13 @@ enum Store {
         return library.items
     }
     static func restore(_ context:Context) -> Archive? {
-        let path=folder.appendingPathComponent(context.token+".json")
+        restoreToken(context.token,in:folder)
+    }
+    static func restoreToken(_ token:String,in root:URL) -> Archive? {
+        let path=root.appendingPathComponent(token+".json")
         guard let data=try? Data(contentsOf:path),
               let value=try? JSONDecoder().decode(Archive.self,from:data),
-              value.schema==1,value.token==context.token,value.drafts.indices.contains(value.selected),
+              value.schema==1,value.token==token,value.drafts.indices.contains(value.selected),
               Set(value.drafts.map(\.id)).count==value.drafts.count,
               value.drafts.allSatisfy({$0.layers.allSatisfy{$0.style.safe} && $0.style.safe && $0.entrance.safe && $0.exit.safe &&
                   $0.start>=0 && $0.start<100_000_000 && $0.stop>=0 && $0.stop<100_000_000}),
@@ -90,7 +96,7 @@ extension Studio {
         guard let c=context,!studying else {return}
         let imported = ["srt","vtt","json"].contains(c.cues.first?.provider ?? "") ? c.cues : nil
         do {
-            try Store.save(Archive(token:c.token,drafts:drafts,selected:index,analysis:editorial,imported:imported),c.token+".json")
+            try Store.save(Archive(token:c.token,drafts:drafts,selected:index,analysis:editorial,imported:imported,timelineKey:c.key,rate:c.fps,origin:c.start),c.token+".json")
         } catch {status="Could not save this plan locally."}
     }
     func savePreset() {
@@ -142,5 +148,61 @@ extension Studio {
         }
         guard d.valid else {status="Preset needs a longer title.";return}
         selected=d;frame=d.layers.isEmpty ? d.entrance.last:d.exit.first-1;status="Applied "+preset.name
+    }
+}
+
+extension Store {
+    // Old, unbound archives stay accessible only by their exact token.
+    static func revisions(_ context:Context, in root:URL=folder) throws -> [URL] {
+        let files=try FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:[.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey])
+        return files.filter { file in
+            let name=file.lastPathComponent
+            guard name != context.token+".json",
+                  name.range(of:"^[0-9a-f]{64}\\.json$",options:.regularExpression) != nil,
+                  let meta=try? file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]),
+                  meta.isRegularFile==true,meta.isSymbolicLink==false,
+                  let old=restoreToken(file.deletingPathExtension().lastPathComponent,in:root)
+            else {return false}
+            return old.timelineKey==context.key
+        }.sorted {
+            let a=try? $0.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
+            let b=try? $1.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
+            return (a ?? .distantPast) > (b ?? .distantPast)
+        }
+    }
+    static func recover(_ old:Archive,for context:Context)->[Draft] {
+        guard old.timelineKey==context.key,old.token != context.token,old.rate==context.fps,
+              old.origin==context.start else {return []}
+        return old.drafts.filter{$0.start>=context.start && $0.stop<=context.stop && $0.valid}.map {
+            var copy=$0;copy.id=UUID();copy.approved=false
+            copy.reason="Recovered · verify sync";copy.precision="manual";copy.onsets=nil
+            return copy
+        }
+    }
+    static func retire(_ context:Context,in root:URL=folder) throws -> Int {
+        let files=try revisions(context,in:root)
+        guard !files.isEmpty else {return 0}
+        let archive=root.appendingPathComponent("Archived-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:archive,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        for url in files {
+            try FileManager.default.moveItem(at:url,to:archive.appendingPathComponent(url.lastPathComponent))
+        }
+        return files.count
+    }
+}
+extension Studio {
+    func revisit() {
+        guard let c=context,c.lab,!busy else {return}
+        guard let url=try? Store.revisions(c).first,
+              let saved=Store.restoreToken(url.deletingPathExtension().lastPathComponent,in:Store.folder) else {
+            status="No earlier saved revision for this timeline.";return
+        }
+        let additions=Store.recover(saved,for:c).filter { item in
+            !drafts.contains(where:{$0.text==item.text && $0.start==item.start && $0.reason==item.reason})
+        }
+        guard !additions.isEmpty else {status="No compatible new drafts. Check rate, range or origin.";return}
+        let initial=drafts.count
+        drafts.append(contentsOf:additions);select(initial)
+        status="Recovered \(additions.count) of \(saved.drafts.count) · verify sync and include manually"
     }
 }

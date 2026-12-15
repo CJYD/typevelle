@@ -38,6 +38,10 @@ import UniformTypeIdentifiers
                     model.section="Transcript";model.side=true;model.searchRequest+=1
                 }.keyboardShortcut("f")
                 Button("Open White Stack Study"){model.study()}
+                Button("Recover Previous Drafts"){model.revisit()}
+                    .disabled(model.busy || model.context?.lab != true)
+                Button("Archive Older Plan Cache…"){model.confirmArchive=true}
+                    .disabled(model.busy || model.context?.lab != true)
                 Button("Save Plan"){model.saveDrafts()}.keyboardShortcut("s")
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
                 Button("New Title"){model.manual()}.keyboardShortcut("n")
@@ -270,6 +274,14 @@ struct Workspace:View {
             .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)){_ in model.saveDrafts()}
             .onDisappear {model.saveDrafts()}
             .onReceive(model.$drafts.debounce(for:.milliseconds(500),scheduler:RunLoop.main)){_ in model.saveDrafts()}
+            .alert("Archive prior revisions of this timeline?",isPresented:$model.confirmArchive) {
+                Button("Cancel",role:.cancel){}
+                Button("Archive") {
+                    guard let context=model.context,context.lab else {return}
+                    do {model.status="Archived \(try Store.retire(context)) prior revisions locally"}
+                    catch {model.status="Check the archive in Application Support."}
+                }
+            } message:{Text("Moves older bound plans out of the active cache. Your current plan, receipts and presets stay in place.")}
             .alert("Remove selected Typevelle title?",isPresented:$model.confirmRemoval) {
                 Button("Keep",role:.cancel){model.pendingReceipt=nil}
                 Button("Remove",role:.destructive){model.run("remove")}

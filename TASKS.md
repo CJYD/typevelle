@@ -69,7 +69,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Private release review in docs/RELEASE.md. No Developer ID Application identity. Public release gates remain open below.
 
 ## Additional coverage and distribution gates
-- [ ] 77 Recover prior revisions on the same timeline as unapproved drafts and clear stale cache separately
+- [x] 77 Recover prior revisions on the same timeline as unapproved drafts and clear stale cache separately
+  - Isolated Swift recovery tests rejected a different timeline, removed approvals and preserved unrelated files during archival.
 - [ ] 78 Harden interruption reporting and protect against stale timeline actions
 - [ ] 81 Compare preview CPU with a reference still enabled and disabled
 - [ ] 82 Measure viewer drops, GPU and controlled-cache performance on representative footage

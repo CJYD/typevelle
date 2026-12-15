@@ -92,6 +92,23 @@ import Foundation
         precondition(model.index==2 && model.drafts.count==3)
         model.study()
         precondition(!model.history.canUndo && !model.history.canRedo)
+        let c=model.context!
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false)
+        defer {try? FileManager.default.removeItem(at:root)}
+        var savedPlan=Archive(token:String(repeating:"a",count:64),drafts:model.drafts,selected:0,analysis:model.editorial,
+                              timelineKey:c.key,rate:c.fps,origin:c.start)
+        let restored=Store.recover(savedPlan,for:c)
+        precondition(restored.count==2 && restored.allSatisfy{!$0.approved && $0.precision=="manual"})
+        let data=try JSONEncoder().encode(savedPlan)
+        try data.write(to:root.appendingPathComponent(savedPlan.token+".json"))
+        try data.write(to:root.appendingPathComponent("Presets.json"))
+        savedPlan.timelineKey="another";savedPlan.token=String(repeating:"b",count:64)
+        precondition(Store.recover(savedPlan,for:c).isEmpty)
+        try JSONEncoder().encode(savedPlan).write(to:root.appendingPathComponent(savedPlan.token+".json"))
+        let retired=try Store.retire(c,in:root)
+        let remaining=try FileManager.default.contentsOfDirectory(atPath:root.path)
+        precondition(retired==1 && remaining.contains("Presets.json") && remaining.contains(savedPlan.token+".json"))
         print("Swift checks passed")
     }
 }
