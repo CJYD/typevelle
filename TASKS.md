@@ -61,7 +61,18 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Three 4K titles passed all-frame checks. Cinematic enabled native blur with quality 4 and 120° shutter. Changing profiles requires renewed inclusion.
 - [x] 76 Document generation scale and interrupted job recovery
   - 300 titles verified after an interrupted trial. A fresh 30-title run took 14.622 seconds. See docs/PERFORMANCE.md.
-- [ ] 80 Profile startup, idle, analysis, previews, generation and Resolve playback
+- [x] 80 Profile startup, idle, analysis, previews, generation and Resolve playback
+  - Recorded startup, idle, preview CPU, analysis, generation and 4K transport. All three states advanced at 23.98 timeline frames/s. Display drops remain unmeasured.
 - [x] 90 Build and test local packaging, install, uninstall and compatibility documentation
   - arm64 ZIP passed archive and ad hoc signature checks, staged installation, offline study and reversible removal. See docs/INSTALL.md.
-- [ ] 91 Review public release readiness, signing, notarization, licensing and name clearance
+- [x] 91 Review public release readiness, signing, notarization, licensing and name clearance
+  - Private release review in docs/RELEASE.md. No Developer ID Application identity. Public release gates remain open below.
+
+## Additional coverage and distribution gates
+- [ ] 77 Recover prior revisions on the same timeline as unapproved drafts and clear stale cache separately
+- [ ] 78 Harden interruption reporting and protect against stale timeline actions
+- [ ] 81 Compare preview CPU with a reference still enabled and disabled
+- [ ] 82 Measure viewer drops, GPU and controlled-cache performance on representative footage
+- [ ] 83 Validate complex retimes, nested timelines, long interviews and alternate installations
+- [ ] 92 Obtain publisher identity, sign and notarize a public build
+- [ ] 93 Complete name clearance, public license and production release approval

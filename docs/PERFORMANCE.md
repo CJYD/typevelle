@@ -53,3 +53,27 @@ Python line timing attributed 96.35 s to seeking and confirming the tail,
 20.37 s to the staging inventory and 9.06 s to checking the destination.
 Skipping a redundant seek when already at the tail took 14.622 s on a
 fresh 30-title run. The narrow margin needs repeat testing.
+
+## 4K playback · local transport
+
+On the M3 Max, the same 3840×2160 23.976 Edit timeline ran with a
+48 kHz PCM speech fixture, black background and three successive 72-frame
+Text+ clips. Each had one Text+ and MediaOut with drift and fade, one
+visible at once. The last had native motion blur. Viewer zoom 53 percent.
+Cache state uncontrolled. Used the transport keyboard shortcut after a
+button attempt yielded no movement. Sampled GetCurrentTimecode with a
+monotonic clock over offsets 6–211. One run per state.
+
+| State | Samples in range | Timeline frames per wall second |
+| --- | ---: | ---: |
+| Full idle | 36 | 23.98 |
+| Compact idle | 38 | 23.98 |
+| Closed | 37 | 23.98 |
+
+This measures timeline advancement and cannot detect dropped display
+frames. No camera footage, GPU profiling or controlled cache comparison.
+Process samples with the full window idle showed Typevelle 0.0% CPU
+and 176416 KiB RSS, Resolve 12.8% and 3679648 KiB RSS after playback.
+Closed baseline after playback showed Resolve 13.4% and 3677568 KiB RSS.
+One warm process launch through exit of its initial read child took
+0.795 s, excluding final UI publication. No model loaded.
