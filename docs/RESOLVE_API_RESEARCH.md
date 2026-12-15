@@ -140,3 +140,12 @@ Eight exported portrait stills contained visible glyphs. A separate
 and Georgia Italic on independent editable layers. Inspected the actual
 Resolve still. A 1080×1080 crossfade produced top/bottom luma peaks of
 255/0, 127/127 and 0/255 at offsets 60,65,70. Font files are not bundled.
+
+## Retime and compound rejection
+
+On fresh HD lab timelines the source yielded 15 words at normal speed.
+TimelineItem.SetSpeed at 150% without ripple succeeded, GetSpeed returned
+150 and discovery withheld all 15 words with a timing warning. A separate
+audio-only CreateCompoundClip succeeded and discovery returned zero words
+with a nested-source warning. These cases demonstrate refusal. Accurate
+variable ramp mapping and nested traversal are still open.

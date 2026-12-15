@@ -47,3 +47,16 @@ and removal. Run `python3 -m typevelle.probe` for a redacted local probe.
 Live test commands create timelines. Read [test precautions](docs/TESTING.md)
 first. [Acceptance](docs/ACCEPTANCE.md) · [API research](docs/RESOLVE_API_RESEARCH.md)
 · [Performance](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
+
+## Word motion and portable presets
+
+Watch [individual entrances](../Typevelle-Word-Motion.mp4). Select a word
+and turn on **Custom word entrance** to choose its motion, duration, easing
+and travel. Duration ends by the group exit. Turn it off to inherit the
+group entrance again. Timing is local to the title.
+
+Use **Presets → File** to export or merge local JSON libraries. Existing
+preset IDs take priority on import. Right-click to favorite or organize
+a preset. Editing a built-in creates a local copy. Imported data is
+validated against supported style and motion fields. The library excludes
+phrase wording. Names and collection labels are included in exports.

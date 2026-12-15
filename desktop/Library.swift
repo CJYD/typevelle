@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension Preset {
     static let originals:[Preset] = {
@@ -25,6 +26,45 @@ struct PresetBrowser:View {
     @State var query=""
     @State var part="All"
     @State var removing:Preset?
+    @State var filter="All"
+    @State var group=""
+    @State var organizing:Preset?
+    var collections:[String] { Array(Set(model.presets.compactMap(\.collection))).sorted() }
+    var visible:[Preset] {
+        (model.presets+Preset.originals).filter { p in
+            (query.isEmpty || p.name.localizedCaseInsensitiveContains(query)) &&
+            (filter=="All" || (filter=="Favorites" && p.favorite==true) ||
+             (filter=="My presets" && model.presets.contains(where:{$0.id==p.id})) ||
+             p.collection.map{"Group/"+$0==filter}==true)
+        }
+    }
+    func update(_ p:Preset) {
+        var list=model.presets
+        if let i=list.firstIndex(where:{$0.id==p.id}) {list[i]=p}
+        else {var copy=p;copy.id=UUID();list.append(copy)}
+        store(list)
+    }
+    func loadFile() {
+        let panel=NSOpenPanel()
+        panel.allowedContentTypes=[.json];panel.allowsMultipleSelection=false
+        guard panel.runModal() == .OK,let url=panel.url else {return}
+        do {
+            guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,size<=8_000_000 else {throw CocoaError(.fileReadTooLarge)}
+            let result=try Store.merge(Data(contentsOf:url),into:model.presets)
+            let n=result.count-model.presets.count
+            guard n>0 else {model.status="No new presets";return}
+            model.status="Imported \(n) presets";store(result);filter="My presets"
+        } catch {model.status="Check preset version, contents and size. Library unchanged."}
+    }
+    func exportFile() {
+        let panel=NSSavePanel()
+        panel.nameFieldStringValue="Typevelle Presets.json";panel.allowedContentTypes=[.json]
+        guard panel.runModal() == .OK,let url=panel.url else {return}
+        do {
+            try JSONEncoder().encode(Library(items:model.presets)).write(to:url,options:.atomic)
+            model.status="Exported \(model.presets.count) local presets"
+        } catch {model.status="Could not export preset library."}
+    }
     func install(_ p:Preset) {
         model.apply(p,part:part)
     }
@@ -36,23 +76,38 @@ struct PresetBrowser:View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             TextField("Search presets",text:$query)
+            HStack {
+                Picker("Collection",selection:$filter) {
+                    ForEach(["All","Favorites","My presets"],id:\.self){Text($0).tag($0)}
+                    ForEach(collections,id:\.self){Text($0).tag("Group/"+$0)}
+                }.labelsHidden()
+                Menu("File") {
+                    Button("Import JSON…"){loadFile()}
+                    Button("Export my presets…"){exportFile()}.disabled(model.presets.isEmpty)
+                    Button("Reset filters"){query="";filter="All";part="All"}
+                }.fixedSize()
+            }
             Picker("Apply",selection:$part) {
                 ForEach(["All","Type","Layout","Motion"],id:\.self){Text($0).tag($0)}
             }
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:8) {
-                    ForEach((model.presets+Preset.originals).filter{query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}) { p in
+                    ForEach(visible) { p in
                         Button {install(p)} label:{
                             HStack {
                                 Text("Aa").font(.system(size:19,weight:.semibold,design:p.style.font=="Georgia" ? .serif:.default)).foregroundStyle(p.style.tint)
                                 VStack(alignment:.leading) {
-                                    Text(p.name)
+                                    Text((p.favorite==true ? "★ ":"")+p.name)
                                     if let slots=p.slots,!slots.isEmpty {Text("\(slots.count) layers").font(.caption).foregroundStyle(Color.amberInk)}
                                     Text("\(p.style.font) · \(p.entrance.kind)").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }.padding(.vertical,4).contentShape(Rectangle())
                         }.buttonStyle(.plain).contextMenu {
+                            Button(p.favorite==true ? "Remove favorite":"Favorite") {
+                                var item=p;item.favorite=p.favorite != true;update(item)
+                            }
+                            Button("Set collection…"){organizing=p;group=p.collection ?? ""}
                             Button("Duplicate") {
                                 var clone=p;clone.id=UUID();clone.name+=" copy";store(model.presets+[clone])
                             }
@@ -65,6 +120,15 @@ struct PresetBrowser:View {
                     }
                 }
             }
+        }.alert("Preset collection",isPresented:Binding(get:{organizing != nil},set:{if !$0 {organizing=nil}})) {
+            TextField("Collection name",text:$group)
+            Button("Cancel",role:.cancel){}
+            Button("Save") {
+                if var item=organizing {
+                    let name=group.trimmingCharacters(in:.whitespacesAndNewlines)
+                    item.collection=name.isEmpty ? nil:name;update(item);filter="All"
+                }
+            }.disabled(group.count>80)
         }.confirmationDialog("Delete this local preset?",isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}})) {
             Button("Delete",role:.destructive){if let id=removing?.id {store(model.presets.filter{$0.id != id})}}
         }

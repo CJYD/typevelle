@@ -84,4 +84,7 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Reference and library refinements
 - [x] 84 Give each word its own entrance style, duration, easing and travel override
   - All nine layers passed native readback, including four different word entrances. See Typevelle-Word-Motion.mp4.
-- [ ] 85 Add portable preset libraries, favorites and collection filters
+- [x] 85 Add portable preset libraries, favorites and collection filters
+  - Swift library round trip preserved collection and favorite flags and skipped duplicate IDs. Final staged package passed.
+- [x] 86 Confirm retimed and compound source rejection in Resolve
+  - 15 original words, zero after 150% speed and zero inside an audio compound. Distinct warnings verified.

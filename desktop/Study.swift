@@ -26,6 +26,9 @@ extension Studio {
             let last=demo[i].duration-1
             demo[i].exit=Stage(kind:"drift",first:last-11,last:last,angle:i==0 ? 205:90,distance:0.11,curve:"in")
         }
+        demo[0].words?[1].motion=Stage(kind:"pop",first:0,last:8,curve:"back")
+        demo[0].words?[2].motion=Stage(kind:"tracking",first:0,last:7,curve:"cubic")
+        demo[0].words?[3].motion=Stage(kind:"drift",first:0,last:9,angle:180,distance:0.08,curve:"out")
         drafts=demo;history=History();select(0);wordIndex=1;frame=34;sequence=true
         status="Local study · drag a stack or Shift-drag a selected word"
     }

@@ -17,10 +17,12 @@ struct Preset: Codable,Identifiable {
     var entrance,exit:Stage
     var x,y:Double
     var duration:Int
+    var favorite:Bool?
+    var collection:String?
     var slots:[Slot]?
     var keys:[MotionKey]?
     var safe:Bool {
-        guard (slots?.count ?? 0)<=12,slots?.allSatisfy({
+        guard (collection?.count ?? 0)<=80,(slots?.count ?? 0)<=12,slots?.allSatisfy({
             ($0.motion.map{$0.safe && $0.first==0} ?? true) && $0.style.safe && (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy)
             && $0.onset>=0 && $0.onset<exit.first
         }) != false,(4...36000).contains(duration),Draft(stop:duration,keys:keys).keysValid else {return false}
@@ -67,6 +69,7 @@ enum Store {
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
     }
     static func library(_ data:Data) throws -> [Preset] {
+        guard data.count<=8_000_000 else {throw CocoaError(.fileReadTooLarge)}
         var library=try JSONDecoder().decode(Library.self,from:data)
         if library.schema==1 {
             for i in library.items.indices { library.items[i].y=1-library.items[i].y }
@@ -75,6 +78,13 @@ enum Store {
         guard library.schema==2,library.items.count<=500,Set(library.items.map(\.id)).count==library.items.count,
               library.items.allSatisfy(\.safe) else {throw CocoaError(.fileReadCorruptFile)}
         return library.items
+    }
+    static func merge(_ data:Data,into items:[Preset]) throws -> [Preset] {
+        let imported=try library(data)
+        let known=Set(items.map(\.id))
+        let result=items+imported.filter{!known.contains($0.id)}
+        guard result.count<=500 else {throw CocoaError(.fileReadTooLarge)}
+        return result
     }
     static func restore(_ context:Context) -> Archive? {
         restoreToken(context.token,in:folder)

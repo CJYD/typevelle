@@ -62,6 +62,11 @@ import Foundation
                            x:keyed.x,y:keyed.y,duration:keyed.duration,slots:keyed.layers.map(Slot.init),keys:keyed.keys)
         let json=try JSONEncoder().encode(Library(items:[layered]))
         precondition(!String(decoding:json,as:UTF8.self).contains("LIGHT"))
+        layered.favorite=true;layered.collection="Right side"
+        let portable=try JSONEncoder().encode(Library(items:[layered]))
+        let imported=try Store.merge(portable,into:[])
+        let merged=try Store.merge(portable,into:imported)
+        precondition(merged.count==1 && merged[0].favorite==true && merged[0].collection=="Right side")
         let saved=try Store.library(json)
         model.selected.words?[1].text="FIRE"
         model.selected.words?[1].style.size=0.01
