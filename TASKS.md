@@ -52,7 +52,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Eight starter presets and six editable channels. All 90 frames of a native keyframe study passed readback.
 - [x] 71 Verify character animation, animated numbers and multi-part editorial layouts
   - Tested all six Swift fixtures in Studio, including 570 layer frames and a visual check of staggered letters.
-- [ ] 72 Preserve individual word styles and timing in reusable presets
+- [x] 72 Preserve individual word styles and timing in reusable presets
+  - Swift round trip restored per-element styles, offsets, onsets and custom keys, kept new wording, refused mismatched layer counts.
 - [ ] 73 Verify selected-title receipt lookup and confirmation in Studio
 - [ ] 74 Test draft undo, redo, search and keyboard navigation
 - [ ] 75 Implement quality controls and complexity warnings

@@ -1,5 +1,14 @@
 import Foundation
 
+struct Slot:Codable {
+    let dx,dy:Double
+    let onset:Int
+    let style:TypeStyle
+    let main:Bool
+    init(_ layer:WordLayer) {
+        dx=layer.dx;dy=layer.dy;onset=layer.onset;style=layer.style;main=layer.main
+    }
+}
 struct Preset: Codable,Identifiable {
     var id=UUID()
     var name:String
@@ -7,8 +16,14 @@ struct Preset: Codable,Identifiable {
     var entrance,exit:Stage
     var x,y:Double
     var duration:Int
+    var slots:[Slot]?
+    var keys:[MotionKey]?
     var safe:Bool {
-        !name.isEmpty && name.count<=100 && style.safe && (0...1).contains(x) && (0...1).contains(y)
+        guard (slots?.count ?? 0)<=12,slots?.allSatisfy({
+            $0.style.safe && (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy)
+            && $0.onset>=0 && $0.onset<exit.first
+        }) != false,(4...36000).contains(duration),Draft(stop:duration,keys:keys).keysValid else {return false}
+        return !name.isEmpty && name.count<=100 && style.safe && (0...1).contains(x) && (0...1).contains(y)
         && entrance.safe && exit.safe && entrance.last<=exit.first && exit.last<duration && duration<=36000
     }
 }
@@ -81,16 +96,16 @@ extension Studio {
     func savePreset() {
         let d=selected
         let preset=Preset(name:presetName.trimmingCharacters(in:.whitespaces),style:d.style,
-                          entrance:d.entrance,exit:d.exit,x:d.x,y:d.y,duration:d.duration)
-        guard preset.safe else {status="Check preset name, timings and style.";return}
+                          entrance:d.entrance,exit:d.exit,x:d.x,y:d.y,duration:d.duration,slots:d.layers.map(Slot.init),keys:d.keys)
+        guard presets.count<500,preset.safe else {status="Check preset name, timings and style.";return}
         do {
             try Store.save(Library(items:presets+[preset]),"Presets.json")
             presets.append(preset);presetName="";status="Saved locally"
         } catch { status="Preset could not be saved" }
     }
-    func apply(_ preset:Preset) {
+    func apply(_ preset:Preset, part:String="All") {
         let duration=selected.duration
-        guard duration>=4 else {status="Extend the draft first.";return}
+        guard preset.safe,(4...36000).contains(duration) else {status="Extend the draft first.";return}
         func adjusted(_ stage:Stage)->Stage {
             let ratio=Double(duration-1)/Double(preset.duration-1)
             var result=stage
@@ -99,9 +114,33 @@ extension Studio {
             return result
         }
         var d=selected
-        d.style=preset.style;d.entrance=adjusted(preset.entrance);d.exit=adjusted(preset.exit)
-        d.x=preset.x;d.y=preset.y
+        let slots=preset.slots ?? []
+        let ratio=Double(duration-1)/Double(preset.duration-1)
+        if !slots.isEmpty && slots.count != d.layers.count {
+            status="Select a layout with \(slots.count) elements to apply this preset.";return
+        }
+        if part=="All" || part=="Type" {
+            d.style=preset.style
+            for i in d.layers.indices {
+                d.words?[i].style=slots.isEmpty ? preset.style:slots[i].style
+            }
+        }
+        if part=="All" || part=="Layout" {
+            d.x=preset.x;d.y=preset.y
+            for i in slots.indices {
+                d.words?[i].dx=slots[i].dx;d.words?[i].dy=slots[i].dy;d.words?[i].main=slots[i].main
+            }
+        }
+        if part=="All" || part=="Motion" {
+            d.entrance=adjusted(preset.entrance);d.exit=adjusted(preset.exit)
+            d.keys=preset.keys?.map {key in
+                var result=key;result.frame=Int((Double(key.frame)*ratio).rounded());return result
+            }
+            for i in slots.indices {
+                d.words?[i].onset=Int((Double(slots[i].onset)*ratio).rounded())
+            }
+        }
         guard d.valid else {status="Preset needs a longer title.";return}
-        selected=d;frame=d.entrance.last
+        selected=d;frame=d.layers.isEmpty ? d.entrance.last:d.exit.first-1;status="Applied "+preset.name
     }
 }

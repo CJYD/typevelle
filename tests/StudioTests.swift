@@ -55,6 +55,21 @@ import Foundation
         keyed.keys=[MotionKey(channel:"X",frame:0,value:0,curve:"linear"),
                     MotionKey(channel:"X",frame:10,value:0.1,curve:"linear")]
         precondition(keyed.keysValid && abs(keyed.sample("X",5)-0.05)<0.00001)
+        var layered=Preset(name:"Reusable",style:keyed.style,entrance:keyed.entrance,exit:keyed.exit,
+                           x:keyed.x,y:keyed.y,duration:keyed.duration,slots:keyed.layers.map(Slot.init),keys:keyed.keys)
+        let json=try JSONEncoder().encode(Library(items:[layered]))
+        precondition(!String(decoding:json,as:UTF8.self).contains("LIGHT"))
+        let saved=try Store.library(json)
+        model.selected.words?[1].text="FIRE"
+        model.selected.words?[1].style.size=0.01
+        model.selected.words?[1].onset=0
+        model.apply(saved[0])
+        precondition(model.selected.layers[1].text=="FIRE" && model.selected.layers[1].style==keyed.layers[1].style)
+        precondition(model.selected.keys==keyed.keys && model.selected.layers[1].onset==keyed.layers[1].onset)
+        layered.slots?.removeLast()
+        let prior=model.selected
+        model.apply(layered)
+        precondition(model.selected==prior)
         var fixtures=[Draft]()
         for kind in LayoutKind.allCases {
             model.selected=Draft(text:kind == .letters ? "MOTION":"Light | Dark")

@@ -26,16 +26,10 @@ struct PresetBrowser:View {
     @State var part="All"
     @State var removing:Preset?
     func install(_ p:Preset) {
-        switch part {
-        case "Type": model.selected.style=p.style
-        case "Layout": model.selected.x=p.x;model.selected.y=p.y
-        case "Motion":
-            var q=p;q.x=model.selected.x;q.y=model.selected.y;q.style=model.selected.style
-            model.apply(q)
-        default:model.apply(p)
-        }
+        model.apply(p,part:part)
     }
     func store(_ items:[Preset]) {
+        guard items.count<=500,items.allSatisfy(\.safe) else {model.status="Check name or library size.";return}
         do {try Store.save(Library(items:items),"Presets.json");model.presets=items}
         catch {model.status="Could not update preset library."}
     }
@@ -53,6 +47,7 @@ struct PresetBrowser:View {
                                 Text("Aa").font(.system(size:19,weight:.semibold,design:p.style.font=="Georgia" ? .serif:.default)).foregroundStyle(p.style.tint)
                                 VStack(alignment:.leading) {
                                     Text(p.name)
+                                    if let slots=p.slots,!slots.isEmpty {Text("\(slots.count) layers").font(.caption).foregroundStyle(Color.amberInk)}
                                     Text("\(p.style.font) · \(p.entrance.kind)").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
