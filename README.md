@@ -92,8 +92,7 @@ scripts/build.sh   # builds dist/Typevelle.app
 - `desktop/` is the SwiftUI app.
 - `typevelle/` is the Python bridge that talks to Resolve's scripting API.
   The app starts it for each request and it exits when done.
-- `tests/` holds the tests. `AGENTS.md` has rules for AI coding agents
-  working in this repository.
+- `tests/` holds the tests.
 
 ## Known limitations
 
