@@ -156,6 +156,19 @@ struct Inspector:View {
                     if !model.selected.numberValid {Text("Enter a whole number from 0 to 9999999.").foregroundStyle(Color.amberInk)}
                 }
                 WordInspector(model:model)
+                Picker("Render",selection:Binding(get:{model.selected.profile},set:{value in
+                    if model.selected.profile != value {
+                        model.selected.quality=value;model.selected.approved=false
+                        model.status="Profile changed · review and include again"
+                    }
+                })) {
+                    ForEach(["Performance","Balanced","Cinematic"],id:\.self){Text($0).tag($0)}
+                }
+                if model.selected.profile=="Performance" {
+                    Text("Single layer only. Use Balanced for stacks.").foregroundStyle(Color.amberInk)
+                } else if model.selected.profile=="Cinematic" {
+                    Text("Adds motion blur in Resolve. Preview omits blur.").foregroundStyle(Color.amberInk)
+                }
                 Divider()
                 Text("Position").fontWeight(.medium)
                 transform

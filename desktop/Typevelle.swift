@@ -273,11 +273,14 @@ struct Review:View {
         VStack(alignment:.leading,spacing:14) {
             Text("Review titles").font(.title2.weight(.medium))
             Text(model.context?.name ?? "Offline").foregroundStyle(.secondary)
+            if model.approved.count>100 && model.approved.contains(where:{$0.profile=="Cinematic" || $0.layers.count>1}) {
+                Text("Large plan with motion blur or layered titles. Test a short range before generating the whole timeline.").foregroundStyle(Color.amberInk)
+            }
             List(model.approved) { item in
                 HStack {
                     VStack(alignment:.leading) {
                         Text(verbatim:item.layers.isEmpty ? item.text : item.layers.map(\.text).joined(separator:" "))
-                        Text("\(item.precision)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(item.cost)  ·  \(item.precision)  ·  \(item.entrance.kind) → \(item.exit.kind)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text("\(item.start) – \(item.stop)").monospacedDigit()

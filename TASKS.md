@@ -54,9 +54,11 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Tested all six Swift fixtures in Studio, including 570 layer frames and a visual check of staggered letters.
 - [x] 72 Preserve individual word styles and timing in reusable presets
   - Swift round trip restored per-element styles, offsets, onsets and custom keys, kept new wording, refused mismatched layer counts.
-- [ ] 73 Verify selected-title receipt lookup and confirmation in Studio
+- [x] 73 Verify selected-title receipt lookup and confirmation in Studio
+  - Selected Test Balanced in the 4K lab. Studio menu verified its receipt and showed V2 frames 86472–86543. Chose Keep.
 - [ ] 74 Test draft undo, redo, search and keyboard navigation
-- [ ] 75 Implement quality controls and complexity warnings
+- [x] 75 Implement quality controls and complexity warnings
+  - Three 4K titles passed all-frame checks. Cinematic enabled native blur with quality 4 and 120° shutter. Changing profiles requires renewed inclusion.
 - [x] 76 Document generation scale and interrupted job recovery
   - 300 titles verified after an interrupted trial. A fresh 30-title run took 14.622 seconds. See docs/PERFORMANCE.md.
 - [ ] 80 Profile startup, idle, analysis, previews, generation and Resolve playback

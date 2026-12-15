@@ -51,3 +51,12 @@ before insertion. At 38 frames per title Studio verified 570 layer frames
 across six letters, comparison, pros and cons, chapter heading, lower third
 and a counter. The letter still showed a centered MOTION. The counter uses
 a fixed expression with validated integers only, checked on every frame.
+
+## Profiles and removal review
+
+Three consecutive 72-frame 4K titles passed all numeric frame checks.
+Readback showed motion blur disabled on Performance and Balanced, enabled
+with Quality 4 and ShutterAngle 120 on Cinematic. Selected the middle clip
+in Resolve. The Studio menu validated its receipt and showed the correct
+V2 range, 86472–86543. Chose Keep. The earlier removal study separately
+tested non-ripple deletion and edit protection.

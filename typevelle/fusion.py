@@ -48,6 +48,10 @@ def compile_motion(clip, title, node=None):
             # Only bounded integers enter this fixed expression.
             node.StyledText.SetExpression(
                 f"Text(math.floor(({int(title.text)}*min({span},max(0,time-{first}))+{span}/2)/{span}))")
+        node.MotionBlur = int(title.quality=="Cinematic")
+        if title.quality=="Cinematic":
+            node.Quality=4
+            node.ShutterAngle=120
         node.Font = title.style.font
         node.Style = title.style.face
         node.Red1, node.Green1, node.Blue1 = title.style.color
@@ -70,6 +74,7 @@ def compile_motion(clip, title, node=None):
                     getattr(node, name)[f] = value
     finally:
         comp.Unlock()
+    require(node.MotionBlur[0]==int(title.quality=="Cinematic"), "Motion blur unavailable")
     require(node.StyledText[0] == title.label(0) and node.Font[0] == title.style.font and
             node.Style[0] == title.style.face, "Unsupported typeface or text")
     return node

@@ -94,6 +94,7 @@ class Composition:
     style: Style = Style()
     keys: tuple[Key, ...] = ()
     count: bool = False
+    quality: str = "Balanced"
 
     def label(self, frame):
         if not self.count:
@@ -104,6 +105,8 @@ class Composition:
         return str((2*int(self.text)*n+span)//(2*span))
 
     def __post_init__(self):
+        if self.quality not in ("Performance","Balanced","Cinematic"):
+            raise ValueError("Unsupported profile")
         if type(self.count) is not bool or self.count and not (
                 1<=len(self.text)<=7 and self.text.isascii() and self.text.isdigit()
                 and self.text==str(int(self.text))):

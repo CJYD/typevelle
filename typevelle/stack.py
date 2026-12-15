@@ -7,6 +7,8 @@ from .animation import Composition, Style
 def pieces(group: Composition, rows: list) -> list[Composition]:
     if not isinstance(rows, list) or len(rows)>12:
         raise ValueError("Use up to twelve elements per stack")
+    if rows and group.count or len(rows)>1 and group.quality=="Performance":
+        raise ValueError("Select a single title for this mode")
     result = []
     for row in rows:
         first = row["onset"]

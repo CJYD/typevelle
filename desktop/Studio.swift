@@ -54,6 +54,9 @@ struct Draft: Codable, Identifiable, Equatable {
     var style = TypeStyle()
     var entrance = Stage(kind:"drift",first:0,last:14)
     var exit = Stage(kind:"fade",first:80,last:95)
+    var quality:String?
+    var profile:String {quality ?? "Balanced"}
+    var cost:String {profile=="Cinematic" ? "Motion blur":layers.count>1 ? "\(layers.count) layers":"Single layer"}
     var count:Bool?
     var numberValid:Bool {
         guard count==true else {return true}
@@ -72,7 +75,7 @@ struct Draft: Codable, Identifiable, Equatable {
     var original = "", reason = "Manual", precision = "manual", approved = true
     var duration: Int { stop-start }
     var valid: Bool {
-        numberValid && keysValid && stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
+        (profile != "Performance" || layers.count<=1) && numberValid && keysValid && stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
         entrance.first >= 0 && entrance.first < entrance.last && entrance.last <= exit.first &&
         exit.first < exit.last && exit.last < duration && (0...1).contains(x) && (0...1).contains(y)
     }
