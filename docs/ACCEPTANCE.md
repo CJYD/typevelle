@@ -60,3 +60,12 @@ with Quality 4 and ShutterAngle 120 on Cinematic. Selected the middle clip
 in Resolve. The Studio menu validated its receipt and showed the correct
 V2 range, 86472–86543. Chose Keep. The earlier removal study separately
 tested non-ripple deletion and edit protection.
+
+## Right-side study with individual motion
+
+Two new native stacks on a 1920×1080 timeline. The first sits at 72%
+of width, 35% from the top. THE drifts over frames 0–5, LIGHT pops over
+2–10, CHANGES animates spacing over 10–17 and EVERYTHING enters from the
+right over 24–33. All four exit together. The second stack inherits 315°.
+All nine layers passed full readback. Inspected the right-side hold at
+offset 60. Resolve completed the 131-frame Word Motion MP4 in 1.225 s.

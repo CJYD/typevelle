@@ -7,6 +7,7 @@ struct WordLayer:Codable,Identifiable,Equatable {
     var onset:Int
     var style:TypeStyle
     var main:Bool
+    var motion:Stage?
 }
 extension Draft {
     mutating func recoverTiming(from cues:[Cue]) {
@@ -27,14 +28,16 @@ extension Draft {
         layers.count<=12 && layers.allSatisfy {
             !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
             (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy) &&
-            $0.onset>=0 && $0.onset<exit.first && $0.style.safe
+            ($0.motion.map{$0.safe && $0.first==0} ?? true) && $0.onset>=0 && $0.onset<exit.first && $0.style.safe
         }
     }
     func child(_ word:WordLayer)->Draft {
         var d=self; d.words=nil; d.text=word.text; d.style=word.style
         d.x+=word.dx;d.y+=word.dy
-        d.entrance.first=max(entrance.first,word.onset)
-        d.entrance.last=min(exit.first,d.entrance.first+entrance.last-entrance.first)
+        let stage=word.motion ?? entrance
+        d.entrance=stage
+        d.entrance.first=max(stage.first,word.onset)
+        d.entrance.last=min(exit.first,d.entrance.first+stage.last-stage.first)
         if word.onset>0 && ["none","slide"].contains(entrance.kind) {
             d.entrance.kind=entrance.kind=="slide" ? "drift":"fade"
         }
@@ -106,7 +109,7 @@ extension Studio {
         if rows.count==d.layers.count {
             for i in rows.indices {
                 let old=d.layers[i]
-                rows[i].id=old.id;rows[i].onset=old.onset;rows[i].text=old.text
+                rows[i].motion=old.motion;rows[i].id=old.id;rows[i].onset=old.onset;rows[i].text=old.text
                 let size=rows[i].style.size;rows[i].style=old.style;rows[i].style.size=size
             }
         }
@@ -177,6 +180,31 @@ struct WordInspector:View {
                     HStack {
                         Text("Size");Slider(value:word.style.size,in:0.005...0.42)
                         NumberBox("Start",word.onset)
+                    }
+                    HStack {
+                        Text("Tracking");Slider(value:word.style.tracking,in:0.4...2)
+                    }
+                    Toggle("Custom word entrance",isOn:Binding(get:{word.wrappedValue.motion != nil},set:{on in
+                        var stage=model.resolved(model.selected).entrance
+                        stage.last=max(1,stage.last-stage.first);stage.first=0
+                        word.wrappedValue.motion=on ? stage:nil
+                    }))
+                    if let prior=word.wrappedValue.motion {
+                        let motion=Binding<Stage>(get:{word.wrappedValue.motion ?? prior},set:{value in
+                            var edited=value;edited.first=0;word.wrappedValue.motion=edited
+                        })
+                        Picker("Motion",selection:motion.kind) {
+                            ForEach(Stage.kinds,id:\.self){Text($0.capitalized).tag($0)}
+                        }
+                        NumberBox("Frames",motion.last)
+                        Picker("Ease",selection:motion.curve) {
+                            ForEach(Stage.curves,id:\.self){Text($0).tag($0)}
+                        }
+                        if ["slide","drift"].contains(prior.kind) {
+                            TextField("Angle °",value:motion.angle,format:.number)
+                            Slider(value:motion.distance,in:0...0.5)
+                        }
+                        Text("Ends by the group exit. Turn off to inherit travel.").font(.caption).foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("ΔX");TextField("Word X",value:word.dx,format:.number.precision(.fractionLength(4)))

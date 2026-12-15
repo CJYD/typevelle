@@ -21,3 +21,12 @@ class WordTest(TestCase):
         for words in ([self.word]*13,[dict(self.word,onset=40)],[dict(self.word,dy=-.6)]):
             with self.assertRaises(ValueError):
                 pieces(self.title,words)
+
+    def test_independent(self):
+        hero=dict(self.word,motion=asdict(Stage("pop",0,8,curve="back")))
+        a,b=pieces(self.title,[hero,self.word])
+        self.assertEqual(a.entrance,Stage("pop",9,17,curve="back"))
+        self.assertEqual(b.entrance.kind,"drift")
+        self.assertEqual(a.exit,b.exit)
+        with self.assertRaises(ValueError):
+            pieces(self.title,[dict(hero,motion=asdict(Stage("fade",2,7)))])

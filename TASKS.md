@@ -80,3 +80,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 - [ ] 83 Validate complex retimes, nested timelines, long interviews and alternate installations
 - [ ] 92 Obtain publisher identity, sign and notarize a public build
 - [ ] 93 Complete name clearance, public license and production release approval
+
+## Reference and library refinements
+- [x] 84 Give each word its own entrance style, duration, easing and travel override
+  - All nine layers passed native readback, including four different word entrances. See Typevelle-Word-Motion.mp4.
+- [ ] 85 Add portable preset libraries, favorites and collection filters

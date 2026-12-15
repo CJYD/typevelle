@@ -5,8 +5,9 @@ struct Slot:Codable {
     let onset:Int
     let style:TypeStyle
     let main:Bool
+    let motion:Stage?
     init(_ layer:WordLayer) {
-        dx=layer.dx;dy=layer.dy;onset=layer.onset;style=layer.style;main=layer.main
+        dx=layer.dx;dy=layer.dy;onset=layer.onset;style=layer.style;main=layer.main;motion=layer.motion
     }
 }
 struct Preset: Codable,Identifiable {
@@ -20,7 +21,7 @@ struct Preset: Codable,Identifiable {
     var keys:[MotionKey]?
     var safe:Bool {
         guard (slots?.count ?? 0)<=12,slots?.allSatisfy({
-            $0.style.safe && (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy)
+            ($0.motion.map{$0.safe && $0.first==0} ?? true) && $0.style.safe && (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy)
             && $0.onset>=0 && $0.onset<exit.first
         }) != false,(4...36000).contains(duration),Draft(stop:duration,keys:keys).keysValid else {return false}
         return !name.isEmpty && name.count<=100 && style.safe && (0...1).contains(x) && (0...1).contains(y)
@@ -143,6 +144,9 @@ extension Studio {
                 var result=key;result.frame=Int((Double(key.frame)*ratio).rounded());return result
             }
             for i in slots.indices {
+                d.words?[i].motion=slots[i].motion.map { stage in
+                    var result=adjusted(stage);result.last=max(1,result.last);return result
+                }
                 d.words?[i].onset=Int((Double(slots[i].onset)*ratio).rounded())
             }
         }

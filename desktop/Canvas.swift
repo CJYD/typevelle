@@ -107,8 +107,8 @@ struct Artwork: View {
             }
             .contentShape(Rectangle()).gesture(drag)
             .onTapGesture {
-                if let word {model.wordIndex=word;return}
-                if let i=model.drafts.firstIndex(where:{$0.id==item.id}) { model.select(i) }
+                if let i=model.drafts.firstIndex(where:{$0.id==item.id}),i != model.index {model.select(i)}
+                if let word {model.wordIndex=word}
             }
             .overlay(alignment:.bottomTrailing) {
                 if selected && (word==nil || word==model.wordIndex) && !model.playing { handle.offset(x:4,y:4) }
