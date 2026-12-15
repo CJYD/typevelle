@@ -56,7 +56,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Swift round trip restored per-element styles, offsets, onsets and custom keys, kept new wording, refused mismatched layer counts.
 - [x] 73 Verify selected-title receipt lookup and confirmation in Studio
   - Selected Test Balanced in the 4K lab. Studio menu verified its receipt and showed V2 frames 86472–86543. Chose Keep.
-- [ ] 74 Test draft undo, redo, search and keyboard navigation
+- [x] 74 Test draft undo, redo, search and keyboard navigation
+  - In the live workspace redo restored two drafts, undo restored one, Tab reached the canvas and Command-F moved focus back to search.
 - [x] 75 Implement quality controls and complexity warnings
   - Three 4K titles passed all-frame checks. Cinematic enabled native blur with quality 4 and 120° shutter. Changing profiles requires renewed inclusion.
 - [x] 76 Document generation scale and interrupted job recovery
@@ -73,7 +74,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Isolated Swift recovery tests rejected a different timeline, removed approvals and preserved unrelated files during archival.
 - [x] 78 Harden interruption reporting and protect against stale timeline actions
   - Guarded additional writes and seek, report unverified title index and pending locks, preserve failing exception. Simulated project switch passed.
-- [ ] 81 Compare preview CPU with a reference still enabled and disabled
+- [x] 81 Compare preview CPU with a reference still enabled and disabled
+  - Four samples per state on 4K. Preview CPU 14.5–14.9% without a still and 12.8–14.8% with a still.
 - [ ] 82 Measure viewer drops, GPU and controlled-cache performance on representative footage
 - [ ] 83 Validate complex retimes, nested timelines, long interviews and alternate installations
 - [ ] 92 Obtain publisher identity, sign and notarize a public build

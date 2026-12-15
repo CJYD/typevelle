@@ -77,3 +77,12 @@ and 176416 KiB RSS, Resolve 12.8% and 3679648 KiB RSS after playback.
 Closed baseline after playback showed Resolve 13.4% and 3677568 KiB RSS.
 One warm process launch through exit of its initial read child took
 0.795 s, excluding final UI publication. No model loaded.
+
+## Reference still overhead
+
+Same 4K lab timeline, full workspace, one 96-frame local title looping
+at timeline rate. Four one-second ps samples per condition. Without a
+still the app used 14.8, 14.5, 14.9 and 14.5% CPU, 168192–168256 KiB RSS.
+With a Resolve reference captured at frame 86430 it used 14.3, 14.8, 12.8
+and 13.9% CPU, 169104–169376 KiB RSS. The small sample shows no obvious
+CPU increase. The image is a static proxy. No inference about GPU cost.
