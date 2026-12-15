@@ -110,7 +110,7 @@ extension Studio {
                 let size=rows[i].style.size;rows[i].style=old.style;rows[i].style.size=size
             }
         }
-        d.words=rows
+        d.count=nil;d.words=rows
         selected=d;wordIndex=focus;frame=max(d.entrance.last,d.exit.first-1)
         status=synced ? "Word starts follow the source dialogue" : "Shared entrance · set individual starts manually"
     }
@@ -138,6 +138,9 @@ struct WordInspector:View {
     @ObservedObject var model:Studio
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
+            Menu("Build layout") {
+                ForEach(LayoutKind.allCases,id:\.self){layout in Button(layout.rawValue){model.layout(layout)}}
+            }.disabled(!model.selected.layers.isEmpty)
             HStack {
                 Button("White stack"){model.stack()}.help("Build short all-caps layers. Drag the stack, or Shift-drag the selected word.")
                 if !model.selected.layers.isEmpty {
@@ -187,6 +190,47 @@ struct WordInspector:View {
 extension TypeStyle {
     static let families=["Open Sans","Georgia","Helvetica Neue","Avenir Next","Times New Roman","Arial","Menlo"]
     static func faces(_ font:String)->[String] {
-        ["Regular","Italic","Bold","Bold Italic"] + (font=="Open Sans" ? ["Semibold","Extrabold"] : font=="Avenir Next" ? ["Heavy","Demi Bold"] : [])
+        ["Regular","Italic","Bold","Bold Italic"] + (font=="Open Sans" ? ["Semibold","Extrabold"] : font=="Avenir Next" ? ["Heavy","Demi Bold","Medium"] : font=="Helvetica Neue" ? ["Light","Medium","Thin"] : [])
+    }
+}
+
+enum LayoutKind:String,CaseIterable {
+    case letters="Stagger letters", compare="Product comparison", pros="Pros and cons", chapter="Chapter heading", lower="Lower third"
+}
+extension Studio {
+    func layout(_ kind:LayoutKind) {
+        var d=selected
+        let aspect=context?.aspect ?? 16/9.0
+        let letters=kind == .letters
+        let fields=letters ? d.text.map(String.init) : d.text.components(separatedBy:"|").map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}
+        guard letters ? (1...12).contains(fields.count) : fields.count==2 && fields.allSatisfy({!$0.isEmpty}) else {
+            status=letters ? "Use 1–12 characters." : "Separate two labels with | in the title field.";return
+        }
+        let split=kind == .compare || kind == .pros
+        let wide=split && aspect>=1.2
+        d.count=nil;d.x=kind == .lower ? 0.26:0.5;d.y=kind == .lower ? 0.79:0.5
+        d.words=fields.enumerated().compactMap { i,text in
+            if text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {return nil}
+            var style=d.style
+            let direction=i==0 ? -1.0:1.0
+            let delay=letters ? i*2:i*5
+            let offset:Double, height:Double
+            if letters {
+                style.font="Menlo";style.face="Bold";style.size=min(0.13,1.85/Double(fields.count))
+                offset=(Double(i)-Double(fields.count-1)/2)*style.size*0.36
+                height=0
+            } else {
+                let major=kind == .chapter ? i==1:i==0
+                style.font="Avenir Next";style.face=major || split ? "Heavy":"Medium"
+                style.size=min(split ? 0.065:major ? 0.075:0.042,0.78/Double(max(1,text.count)))
+                if kind == .pros {style.color=i==0 ? [0.6,0.88,0.73]:[1,0.68,0.52]}
+                offset=wide ? direction*0.23:0
+                height=wide ? 0:direction*(split ? 0.09:0.022*aspect)
+            }
+            return WordLayer(text:text,dx:offset,dy:height,onset:delay,style:style,main:i==0)
+        }
+        d.entrance=Stage(kind:"drift",first:0,last:6,angle:90,distance:0.035,curve:"cubic")
+        guard !d.layers.isEmpty,d.valid else {status="Extend the title before applying this layout.";return}
+        selected=d;wordIndex=0;frame=d.exit.first-1;status="Edit each element below"
     }
 }

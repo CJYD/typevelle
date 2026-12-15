@@ -55,6 +55,17 @@ import Foundation
         keyed.keys=[MotionKey(channel:"X",frame:0,value:0,curve:"linear"),
                     MotionKey(channel:"X",frame:10,value:0.1,curve:"linear")]
         precondition(keyed.keysValid && abs(keyed.sample("X",5)-0.05)<0.00001)
+        var fixtures=[Draft]()
+        for kind in LayoutKind.allCases {
+            model.selected=Draft(text:kind == .letters ? "MOTION":"Light | Dark")
+            model.layout(kind)
+            fixtures.append(model.selected)
+            precondition(model.selected.valid && model.selected.layers.count==(kind == .letters ? 6:2))
+        }
+        model.selected=Draft(text:"123",count:true)
+        fixtures.append(model.selected)
+        if CommandLine.arguments.contains("--layouts") {print(String(decoding:try JSONEncoder().encode(fixtures),as:UTF8.self))}
+        precondition(model.selected.label(7)=="62" && model.selected.label(14)=="123")
         print("Swift checks passed")
     }
 }

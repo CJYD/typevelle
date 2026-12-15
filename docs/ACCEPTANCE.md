@@ -44,3 +44,10 @@ A 90-frame native 1920×1080 study passed all-frame property readback
 for X, Y, scale, rotation, tracking and opacity, including eased X motion,
 a static Y offset, entrance drift and exit fade. This checks property
 values. The receipt-based menu additionally needs a live selection test.
+
+Six Swift layout fixtures were exported with scripts/test.sh --layouts.
+The initial 288-frame plan exceeded the 233-frame fixture and was refused
+before insertion. At 38 frames per title Studio verified 570 layer frames
+across six letters, comparison, pros and cons, chapter heading, lower third
+and a counter. The letter still showed a centered MOTION. The counter uses
+a fixed expression with validated integers only, checked on every frame.

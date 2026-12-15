@@ -50,7 +50,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Phases 7–9 · Library, performance and distribution
 - [x] 70 Expand typography, layouts, motion presets and keyframe controls
   - Eight starter presets and six editable channels. All 90 frames of a native keyframe study passed readback.
-- [ ] 71 Verify character animation, animated numbers and multi-part editorial layouts
+- [x] 71 Verify character animation, animated numbers and multi-part editorial layouts
+  - Tested all six Swift fixtures in Studio, including 570 layer frames and a visual check of staggered letters.
 - [ ] 72 Preserve individual word styles and timing in reusable presets
 - [ ] 73 Verify selected-title receipt lookup and confirmation in Studio
 - [ ] 74 Test draft undo, redo, search and keyboard navigation

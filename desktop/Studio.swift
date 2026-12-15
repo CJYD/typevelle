@@ -54,6 +54,17 @@ struct Draft: Codable, Identifiable, Equatable {
     var style = TypeStyle()
     var entrance = Stage(kind:"drift",first:0,last:14)
     var exit = Stage(kind:"fade",first:80,last:95)
+    var count:Bool?
+    var numberValid:Bool {
+        guard count==true else {return true}
+        guard layers.isEmpty,let n=Int(text), (0...9999999).contains(n) else {return false}
+        return String(n)==text
+    }
+    func label(_ f:Int)->String {
+        guard count==true,numberValid,let n=Int(text) else {return text}
+        let span=max(1,entrance.last-entrance.first)
+        return String((2*n*min(span,max(0,f-entrance.first))+span)/(2*span))
+    }
     var keys:[MotionKey]?
     var words:[WordLayer]?
     var onsets:[Int]?
@@ -61,7 +72,7 @@ struct Draft: Codable, Identifiable, Equatable {
     var original = "", reason = "Manual", precision = "manual", approved = true
     var duration: Int { stop-start }
     var valid: Bool {
-        keysValid && stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
+        numberValid && keysValid && stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
         entrance.first >= 0 && entrance.first < entrance.last && entrance.last <= exit.first &&
         exit.first < exit.last && exit.last < duration && (0...1).contains(x) && (0...1).contains(y)
     }

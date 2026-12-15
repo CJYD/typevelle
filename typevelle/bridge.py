@@ -41,7 +41,7 @@ def composition(row):
     require(isinstance(row, dict), "Invalid plan")
     style = Style(**row["style"])
     return Composition(row["text"], row["start"], row["stop"], row["x"], 1-row["y"],
-                       Stage(**row["entrance"]), Stage(**row["exit"]), style, tuple(Key(**k) for k in row.get("keys") or []))
+                       Stage(**row["entrance"]), Stage(**row["exit"]), style, tuple(Key(**k) for k in row.get("keys") or []), row.get("count",False))
 
 
 def reference(project):

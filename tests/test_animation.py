@@ -46,3 +46,10 @@ class Motion(TestCase):
         self.assertEqual(d.sample(20,1)["AngleZ"],4)
         with self.assertRaises(ValueError):
             replace(d,keys=(Key("X",1,0),Key("X",1,1)))
+
+    def test_counter(self):
+        d=replace(self.title,text="123",count=True)
+        self.assertEqual([d.label(i) for i in (0,3,9,15,59)],["0","0","62","123","123"])
+        for bad in ["01","-1","3.2","10000000","9)","Ⅲ"]:
+            with self.assertRaises(ValueError):
+                replace(d,text=bad)

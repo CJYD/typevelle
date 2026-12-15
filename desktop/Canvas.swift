@@ -42,7 +42,8 @@ struct Pose {
         size = item.sample("Size",frame)*item.style.size*(1-scale*a+(s.kind == "pop" ? 0.065*sin(.pi*a) : 0))
         angle = (s.kind == "turn" ? (incoming ? 8 : -8)*a : 0) - item.sample("AngleZ",frame)
         tracking = item.sample("CharacterSpacing",frame)*(item.style.tracking + (s.kind == "tracking" ? 0.32*a : 0))
-        text = s.kind == "write" ? String(item.text.prefix(Int((clamp(1-a)*Double(item.text.count)).rounded()))) : item.text
+        let label=item.label(frame)
+        text = s.kind == "write" ? String(label.prefix(Int((clamp(1-a)*Double(label.count)).rounded()))) : label
     }
 }
 struct Artwork: View {

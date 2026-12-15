@@ -151,6 +151,10 @@ struct Inspector:View {
                     Toggle("Include",isOn:title.approved).toggleStyle(.checkbox)
                 }
                 if model.selected.layers.isEmpty {fontControls}
+                if model.selected.layers.isEmpty {
+                    Toggle("Count from zero during entrance",isOn:Binding(get:{model.selected.count==true},set:{model.selected.count=$0}))
+                    if !model.selected.numberValid {Text("Enter a whole number from 0 to 9999999.").foregroundStyle(Color.amberInk)}
+                }
                 WordInspector(model:model)
                 Divider()
                 Text("Position").fontWeight(.medium)

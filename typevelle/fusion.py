@@ -42,6 +42,12 @@ def compile_motion(clip, title, node=None):
     comp.Lock()
     try:
         node.StyledText = title.text
+        if title.count:
+            first = title.entrance.first
+            span = title.entrance.last-first
+            # Only bounded integers enter this fixed expression.
+            node.StyledText.SetExpression(
+                f"Text(math.floor(({int(title.text)}*min({span},max(0,time-{first}))+{span}/2)/{span}))")
         node.Font = title.style.font
         node.Style = title.style.face
         node.Red1, node.Green1, node.Blue1 = title.style.color
@@ -64,7 +70,7 @@ def compile_motion(clip, title, node=None):
                     getattr(node, name)[f] = value
     finally:
         comp.Unlock()
-    require(node.StyledText[0] == title.text and node.Font[0] == title.style.font and
+    require(node.StyledText[0] == title.label(0) and node.Font[0] == title.style.font and
             node.Style[0] == title.style.face, "Unsupported typeface or text")
     return node
 
@@ -76,6 +82,8 @@ def verify_motion(clip, title, full=False, node=None):
     frames = range(title.stop-title.start) if full else {
         0, title.entrance.first, title.entrance.last, title.exit.first, title.exit.last, title.stop-title.start-1}
     for f in frames:
+        if title.count:
+            require(node.StyledText[f] == title.label(f), "Number animation mismatch")
         point = node.Center[f]
         for key, expected in title.sample(f, aspect).items():
             actual = point[1 if key == "X" else 2] if key in ("X", "Y") else node.GetInput(key, f)

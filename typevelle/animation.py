@@ -93,8 +93,21 @@ class Composition:
     exit: Stage
     style: Style = Style()
     keys: tuple[Key, ...] = ()
+    count: bool = False
+
+    def label(self, frame):
+        if not self.count:
+            return self.text
+        stage = self.entrance
+        span = stage.last-stage.first
+        n = min(span, max(0, frame-stage.first))
+        return str((2*int(self.text)*n+span)//(2*span))
 
     def __post_init__(self):
+        if type(self.count) is not bool or self.count and not (
+                1<=len(self.text)<=7 and self.text.isascii() and self.text.isdigit()
+                and self.text==str(int(self.text))):
+            raise ValueError("Use a whole number from 0 to 9999999")
         if (len(self.keys)>128 or len({(k.frame,k.channel) for k in self.keys})!=len(self.keys)
                 or any(not 0<=k.frame<self.stop-self.start for k in self.keys)):
             raise ValueError("Duplicate or out-of-range keyframe")
