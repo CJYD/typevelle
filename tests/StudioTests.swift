@@ -176,6 +176,20 @@ import Foundation
         let attributed=FinishedLabel(style:styled.style,pose:Pose(styled,20,1),size:48).formatted()
         precondition((attributed.attribute(.strokeWidth,at:0,effectiveRange:nil) as! Double)>0)
         precondition((attributed.attribute(.kern,at:5,effectiveRange:nil) as! Double)>0)
+        for scale in [1,2] {
+            let base=TimeBase(rate:Double(scale)*30000/1001,drop:true)
+            precondition(base.parse("00:01:00;00",.timecode)==nil)
+            precondition(base.parse("00:10:00;00",.timecode)==17982*scale)
+            for i in 0..<1440 {
+                let boundary=(i*1800-2*(i-i/10))*scale
+                for frame in [max(0,boundary-1),boundary,boundary+1] {
+                    precondition(base.parse(base.display(frame,.timecode),.timecode)==frame)
+                }
+            }
+        }
+        let base=TimeBase(rate:24000/1001,drop:false)
+        precondition(base.parse("01:00:00:00",.timecode)==86400)
+        for f in [0,1,1500,86400,89999] {precondition(base.parse(base.display(f,.seconds),.seconds)==f)}
         let bulk=Studio()
         bulk.drafts=(0..<300).reversed().map { n in
             var d=Draft();d.start=n*100;d.stop=d.start+96

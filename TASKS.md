@@ -107,4 +107,5 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Verified 12 native titles, 984 frames and one versus two video lanes for six different transitions.
 - [x] 106 Extend native typography with outlines, shadows, line spacing and case controls
   - Two lab titles passed full frame readback and visual checks, including outline-only, multiline spacing, shadow, background and endpoint fades. Swift controls include case conversion.
-- [ ] 107 Support seconds and timecode entry for clip and local motion timing, including drop-frame labels
+- [x] 107 Support seconds and timecode entry for clip and local motion timing, including drop-frame labels
+  - Swift round trips covered 29.97 and 59.94 drop-frame labels around all 1440 minute boundaries and 23.976 fractional seconds.

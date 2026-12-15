@@ -71,6 +71,7 @@ struct StageControls:View {
     }
 }
 struct Inspector:View {
+    @State private var precise=false
     @ObservedObject var model:Studio
     var title:Binding<Draft> { $model.selected }
     func position(_ label:String,_ key:WritableKeyPath<Draft,Double>,_ pixels:Int) -> some View {
@@ -161,6 +162,7 @@ struct Inspector:View {
                 Text("Position").fontWeight(.medium)
                 transform
                 HStack {NumberBox("In",title.start);NumberBox("Out",title.stop)}
+                Button("Seconds and timecode…"){precise=true}.sheet(isPresented:$precise){TimingSheet(model:model)}
                 if !model.selected.valid {
                     Text("Check title length, position and motion ranges.").foregroundStyle(Color.amberInk)
                 }
