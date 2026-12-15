@@ -176,10 +176,7 @@ struct Inspector:View {
                 }),label:"Entrance",compact:model.compact)
                 Divider()
                 StageControls(stage:title.exit,label:"Exit",compact:model.compact)
-                HStack {
-                    NumberBox("Overlap",$model.overlap)
-                    Button("Crossfade next") {model.dissolve()}
-                }
+                TransitionControls(model:model)
                 Button("Aim exit toward next title"){model.guideNext()}
                 if !model.compact { KeyEditor(model:model).id(model.selected.id) }
                 Button("Fit motion to duration") { model.selected.fit(model.selected.duration) }

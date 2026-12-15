@@ -139,23 +139,7 @@ extension Studio {
         status=count>0 ? "\(count) suggestions · check Include to approve" : "No new suggestions for this selection"
         if fallback>0 {status+=" · \(fallback) plain captions without usable word timing"}
     }
-    func dissolve() {
-        guard let i=drafts.indices.filter({drafts[$0].approved && drafts[$0].start > selected.start})
-            .min(by:{drafts[$0].start<drafts[$1].start}) else {
-            status="Include a later title to crossfade into.";return
-        }
-        var left=selected,right=drafts[i]
-        let offset=right.start-left.start
-        guard offset>=left.entrance.last && overlap>=2 && overlap<=right.exit.first+1 else {
-            status="Shorten the overlap or adjust the two motion ranges.";return
-        }
-        left.stop=right.start+overlap
-        left.exit=Stage(kind:"fade",first:offset,last:offset+overlap-1)
-        right.entrance=Stage(kind:"fade",first:0,last:overlap-1)
-        left.approved=true
-        selected=left;drafts[i]=right;frame=offset+overlap/2
-        status="Crossfade · \(overlap) frames across two tracks"
-    }
+    func dissolve() {transition(.dissolve)}
 }
 
 enum BulkEdit:String,CaseIterable {

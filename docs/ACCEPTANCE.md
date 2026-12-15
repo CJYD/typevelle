@@ -100,3 +100,12 @@ Avenir Next Heavy title at offset 22 and a multiline title at 111 with
 line spacing 1.2, word spacing 1.3, outline, shadow and blue shading.
 PNG outputs at the two fully transparent endpoints were byte-identical.
 AppKit approximates these effects in the canvas. Resolve is authoritative.
+
+## Six transition pairs
+
+Exported six pairs with scripts/test.sh --pairs and used those Swift
+drafts to generate 12 independent Text+ clips at 1920×1080. All 984
+clip frames passed property readback. Cut and sequential fades each used
+V2 alone. Crossfade, synchronized travel, match position and paired scale
+each used V2 and V3. The Swift match-position test verifies the incoming
+origin and outgoing endpoint against the opposite resting positions.

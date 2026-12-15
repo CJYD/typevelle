@@ -82,6 +82,8 @@ struct Draft: Codable, Identifiable, Equatable {
     var ruleScore:Int?
     var onsets:[Int]?
     var followPrevious:Bool?
+    var nextTitle:UUID?
+    var handoff:Handoff?
     var original = "", reason = "Manual", precision = "manual", approved = true
     var duration: Int { stop-start }
     var valid: Bool {

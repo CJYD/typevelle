@@ -192,7 +192,7 @@ extension Store {
         guard old.timelineKey==context.key,old.token != context.token,old.rate==context.fps,
               old.origin==context.start else {return []}
         return old.drafts.filter{$0.start>=context.start && $0.stop<=context.stop && $0.valid}.map {
-            var copy=$0;copy.id=UUID();copy.approved=false
+            var copy=$0;copy.id=UUID();copy.nextTitle=nil;copy.handoff=nil;copy.approved=false
             copy.reason="Recovered · verify sync";copy.precision="manual";copy.onsets=nil
             return copy
         }

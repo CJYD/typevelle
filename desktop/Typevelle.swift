@@ -46,7 +46,7 @@ import UniformTypeIdentifiers
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
                 Button("New Title"){model.manual()}.keyboardShortcut("n")
                 Button("Duplicate Title") {
-                    var copy=model.selected;copy.id=UUID();copy.y=clamp(copy.y+0.08)
+                    var copy=model.selected;copy.id=UUID();copy.nextTitle=nil;copy.handoff=nil;copy.y=clamp(copy.y+0.08)
                     model.drafts.append(copy);model.select(model.drafts.count-1)
                 }.keyboardShortcut("d")
                 Button("Remove Selected Resolve Title…"){model.run("inspectRemoval")}

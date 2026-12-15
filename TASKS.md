@@ -103,6 +103,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 - [x] 103 Populate font selectors from the installed Fusion catalog and warn on missing styles
   - Read 342 Fusion font families. Swift checks validated missing styles for whole titles and layered words.
 - [ ] 104 Verify the revised application, staged package and bundled bridge
-- [ ] 105 Expand coordinated transitions beyond crossfades and directional inheritance
+- [x] 105 Expand coordinated transitions beyond crossfades and directional inheritance
+  - Verified 12 native titles, 984 frames and one versus two video lanes for six different transitions.
 - [x] 106 Extend native typography with outlines, shadows, line spacing and case controls
   - Two lab titles passed full frame readback and visual checks, including outline-only, multiline spacing, shadow, background and endpoint fades. Swift controls include case conversion.
+- [ ] 107 Support seconds and timecode entry for clip and local motion timing, including drop-frame labels

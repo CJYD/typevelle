@@ -34,6 +34,24 @@ import Foundation
             let right=Pose(model.drafts[1],f,16/9)
             precondition(abs(left.opacity+right.opacity-1)<0.000001)
         }
+        var target=b;target.x=0.72;target.y=0.76
+        var fixturesPairs=[[Draft]]()
+        for kind in Handoff.allCases {
+            let (x,y)=kind.pair(a,target,length:12,delay:0,aspect:16/9)!
+            precondition(x.nextTitle==y.id && x.handoff==kind && y.x==target.x && x.y==a.y)
+            if kind == .match {
+                let start=Pose(y,0,16/9),end=Pose(x,x.exit.last,16/9)
+                precondition(abs(start.x-a.x)<0.00001 && abs(start.y-a.y)<0.00001)
+                precondition(abs(end.x-y.x)<0.00001 && abs(end.y-y.y)<0.00001)
+            }
+            let lanes=Plan(nil,[x,y]).lanes
+            precondition(lanes==((kind == .cut || kind == .fade) ? 1:2))
+            fixturesPairs.append([x,y])
+        }
+        if CommandLine.arguments.contains("--pairs") {
+            print(String(decoding:try JSONEncoder().encode(fixturesPairs),as:UTF8.self))
+        }
+        precondition(Handoff.travel.pair(a,target,length:99,delay:0,aspect:1)==nil)
         let p=Preset(name:"test",style:a.style,entrance:a.entrance,exit:a.exit,x:0.5,y:0.2,duration:96)
         let old=try JSONEncoder().encode(Library(schema:1,items:[p]))
         let migrated=try Store.library(old)
