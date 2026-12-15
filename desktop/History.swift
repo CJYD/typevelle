@@ -35,7 +35,8 @@ struct History {
 
 extension Studio {
     func undoDraft(redo:Bool=false) {
-        if let editor=NSApp?.keyWindow?.firstResponder as? NSTextView,let manager=editor.undoManager {
+        if let editor=NSApp?.keyWindow?.firstResponder as? NSTextView,let manager=editor.undoManager,
+           (redo ? manager.canRedo:manager.canUndo) {
             if redo {manager.redo()} else {manager.undo()}
             return
         }

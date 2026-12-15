@@ -62,5 +62,6 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 - [x] 76 Document generation scale and interrupted job recovery
   - 300 titles verified after an interrupted trial. A fresh 30-title run took 14.622 seconds. See docs/PERFORMANCE.md.
 - [ ] 80 Profile startup, idle, analysis, previews, generation and Resolve playback
-- [ ] 90 Build and test local packaging, install, uninstall and compatibility documentation
+- [x] 90 Build and test local packaging, install, uninstall and compatibility documentation
+  - arm64 ZIP passed archive and ad hoc signature checks, staged installation, offline study and reversible removal. See docs/INSTALL.md.
 - [ ] 91 Review public release readiness, signing, notarization, licensing and name clearance

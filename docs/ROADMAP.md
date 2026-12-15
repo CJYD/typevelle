@@ -69,3 +69,18 @@ and renders verified in ACCEPTANCE.md. 26 Python tests plus Swift checks pass.
 A short stack uses one text layer per editable word inside a single clip.
 Default titles remain lightweight. Full performance profiling and installer
 work remain. See TASKS.md.
+
+## 0.3.0 · current checkpoint
+
+Earlier next-session sections record the order of development. Use TASKS.md
+for current status. Eight built-ins, per-word layout presets, a numeric
+counter, five new layouts, six keyframe channels and three quality profiles
+are implemented. The private package is built and tested. Performance
+measurements and live UI validation continue. The release gates below are
+separate from the local MVP.
+
+Open coverage includes complex retimes, nested timelines, mixed cameras,
+long real interviews, cache-controlled playback, real footage comparisons,
+extended typography effects and cross-version tests. Production writes
+remain disabled. Publication requires a separate distribution decision,
+signing, notarization, name clearance and license review.

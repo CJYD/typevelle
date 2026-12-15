@@ -1,6 +1,6 @@
 # Reproduction and recovery
 
-Run the README commands. Nine offline tests cover NDF, drop labels, invalid
+Run the README commands. Offline tests cover NDF, drop labels, invalid
 inputs, trimmed boundaries, mixed-rate arithmetic, short motion, phrase
 selection, absent projects and repeated source reads.
 
@@ -26,5 +26,5 @@ For visual checks seek the offsets in RESOLVE_API_RESEARCH.md, export PNG
 stills and measure nonblack bounds and peak luma above and below mid-height.
 The inspection used Pillow in an isolated temporary environment only.
 For persistence save and reopen the lab, compare IDs, run demo.verify for each
-title and temporarily change and restore StyledText. The full product
-acceptance workflow in specification §41 remains open.
+title and temporarily change and restore StyledText. The controlled
+acceptance results for specification §41 are in ACCEPTANCE.md.

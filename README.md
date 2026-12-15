@@ -1,40 +1,49 @@
-# Typevelle
+# Typevelle · 0.3.0
 
-Typography in motion.
+A local Apple silicon desktop companion for DaVinci Resolve Studio. This
+build is for the disposable Typevelle lab. Other projects cannot receive
+generated titles or removals. [Live checklist](TASKS.md) · [Install and
+compatibility](docs/INSTALL.md) · [Specification](docs/SPECIFICATION.md)
 
-Phase 0 integration laboratory for macOS and DaVinci Resolve Studio. See [specification](docs/SPECIFICATION.md).
+## Try the white typography study
 
-## View the live study
+1. Open the adjacent Typevelle.app and choose **Studio → Open White Stack
+   Study**. This sample works offline. Click the canvas and press Space.
+2. Pick the oversized word in the inspector. Edit its text, font, face,
+   fill, size, start frame or offsets. Shift-drag moves the selected word.
+   Drag without Shift to move the whole group.
+3. Change the first title’s exit direction. The next included title
+   inherits slide or drift travel in the same plan. Turn off **Follow
+   previous exit** for independent control. **Aim exit toward next title**
+   uses the two positions and canvas aspect. The study is reset on reopen.
+4. Save a preset to reuse the look on the same number of elements.
+   Presets store element styles and timing separately from the dialogue.
+   Review the [rendered example](../Typevelle-White-Stack.mp4).
 
-Open **Typevelle — Motion Lab 01** in the local project library. Use
-**TYPEVELLE — 9f28d5b6da** on the Edit page. Play from 01:00:01:12.
-Select either clip and inspect Text+ in Fusion. The two earlier timelines
-preserve experiments. Phrase study intentionally retains evidence of an
-unwanted audio ripple. Locked dialogue is the source of the adjacent MP4.
+## Work with the lab
 
-Keep this checkout in place. Resolve references the local synthetic WAV in
-`.local/speech.wav`. The native titles themselves need no Python process.
-No production application or installer yet.
+Open **Typevelle — Motion Lab 01** and a timeline with the synthetic
+speech. Keep this checkout and its local media in place. Press ⌘R to
+leave the study and load the active timeline. Analyze the transcript or
+press ⌘N for manual text. Approve suggestions with Include. Use White stack
+for timed words, or enter two labels separated by a vertical bar and use
+Build layout. For animated numbers enter an integer from 0 to 9999999 and
+enable Count from zero. The inspector also exposes independent stages,
+keyframes and render quality.
 
-## Developer commands
+Review included titles, then generate on a new copy. Keep Resolve idle
+during generation. Inspect the resulting native clips on the Edit and
+Fusion pages. Save the project in Resolve. Refresh to bind to the copy.
+Draft undo stays inside Typevelle. For one unchanged generated title,
+select it in Resolve and use the Studio removal command. Review the
+displayed track and range before confirming. Avoid removal after external
+edits, since some effects may be invisible to the scripting interface.
 
-From this folder with Python 3.13 and Resolve Studio 21.2.1.7 running on macOS
-with external scripting set to Local, run the read-only probe or offline tests.
+## Development
 
-```sh
-python3 -m typevelle.probe
-python3 -m unittest discover -v
-```
-
-Only in an approved, idle disposable project, **with no unsaved changes**,
-`python3 -m typevelle.demo --create-lab-timeline` creates a new timeline,
-changes page and playhead and saves the project. Do not interact during the run.
-It requires the local lab binding, never tracked in Git. See
-[testing](docs/TESTING.md) for reproduction and recovery.
-No package install, MCP service, network API or transcription model is required
-by these commands. Blackmagic's installed scripting module is loaded at runtime.
-
-[Evidence](docs/RESOLVE_API_RESEARCH.md) · [Architecture](docs/ARCHITECTURE.md) ·
-[Performance](docs/PERFORMANCE.md) · [Next work](docs/ROADMAP.md)
-
-[Live task list](TASKS.md)
+Run `scripts/test.sh` for offline Swift and Python tests, `scripts/build.sh`
+for a local build or `scripts/package.sh` for tests and a staged install
+and removal. Run `python3 -m typevelle.probe` for a redacted local probe.
+Live test commands create timelines. Read [test precautions](docs/TESTING.md)
+first. [Acceptance](docs/ACCEPTANCE.md) · [API research](docs/RESOLVE_API_RESEARCH.md)
+· [Performance](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)

@@ -3,6 +3,18 @@ import UniformTypeIdentifiers
 
 @main struct Typevelle:App {
     @StateObject private var model=Studio()
+    init() {
+        if CommandLine.arguments.contains("--self-test") {
+            let sample=Studio()
+            sample.study()
+            guard sample.approved.count==2,sample.approved.allSatisfy(\.valid),
+                  sample.approved[1].entrance.angle==205,
+                  Bundle.main.url(forResource:"bridge",withExtension:"py",subdirectory:"typevelle") != nil
+            else {exit(1)}
+            print("Installed study and resources passed")
+            exit(0)
+        }
+    }
     var body:some Scene {
         Window("Typevelle",id:"studio") {
             Workspace(model:model).preferredColorScheme(.dark)
