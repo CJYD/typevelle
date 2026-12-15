@@ -88,3 +88,7 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Swift library round trip preserved collection and favorite flags and skipped duplicate IDs. Final staged package passed.
 - [x] 86 Confirm retimed and compound source rejection in Resolve
   - 15 original words, zero after 150% speed and zero inside an audio compound. Distinct warnings verified.
+- [x] 87 Run a cache-off GPU test with two stacks over linked synthetic H.264
+  - Recorded a separate GPU sampler and the playback endpoint in docs/PERFORMANCE.md. Viewer drop telemetry unavailable.
+- [x] 88 Bulk-edit reviewed drafts and verify linked motion at 300-title scale
+  - 300 reverse-ordered titles resolved in 0.50 ms in Swift. Bulk copy preserved the source and cleared approvals on changed drafts.

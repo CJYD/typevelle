@@ -118,6 +118,19 @@ import Foundation
         let retired=try Store.retire(c,in:root)
         let remaining=try FileManager.default.contentsOfDirectory(atPath:root.path)
         precondition(retired==1 && remaining.contains("Presets.json") && remaining.contains(savedPlan.token+".json"))
+        let bulk=Studio()
+        bulk.drafts=(0..<300).reversed().map { n in
+            var d=Draft();d.start=n*100;d.stop=d.start+96
+            d.exit.kind="drift";d.exit.angle=Double(n);return d
+        }
+        let begin=Date()
+        let plan=bulk.approved
+        print("300 linked drafts",Date().timeIntervalSince(begin),"s")
+        precondition(plan.count==300 && plan.first?.entrance.angle==298 && plan[298].entrance.angle==0)
+        bulk.selected.style.size=0.18;bulk.batchEdit(.type)
+        precondition(bulk.includedCount==1 && bulk.drafts[299].style.size==0.18)
+        bulk.batchEdit(.include);precondition(bulk.includedCount==300)
+        bulk.batchEdit(.exclude);precondition(bulk.includedCount==0)
         print("Swift checks passed")
     }
 }

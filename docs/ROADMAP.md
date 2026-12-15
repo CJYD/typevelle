@@ -84,3 +84,24 @@ long real interviews, cache-controlled playback, real footage comparisons,
 extended typography effects and cross-version tests. Production writes
 remain disabled. Publication requires a separate distribution decision,
 signing, notarization, name clearance and license review.
+
+## 0.3.0 · verified handoff
+
+31 Python tests, Swift checks, clean arm64 packaging, staged installation
+and reversible removal passed. See ACCEPTANCE.md for the final live
+packaged bridge pass. Studio tests covered the registered local disposable
+lab only. Source media and job receipts remain local. The 4K transport,
+cache-off layered run and reference-frame comparison are in PERFORMANCE.md.
+
+The editable right-side Word Motion study is the latest creative example.
+Words.swift, stack.py, Storage.swift and Library.swift now support separate
+entrances, persistence, local JSON exchange and collections. Editorial.swift
+adds bulk operations and resolves previous travel in chronological order
+while preserving review order. History.swift handles draft edits. jobs.py
+records pending protection locks after a target change. The current build
+is a private prototype. The earlier roadmap entries are historical.
+
+Next validation requires representative interview footage cleared for lab
+use, a variable-speed fixture with known word boundaries and an alternate
+test installation. Transport timecode alone cannot identify dropped viewer
+frames. Public distribution prerequisites are listed in RELEASE.md.

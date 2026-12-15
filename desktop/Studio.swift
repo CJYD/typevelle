@@ -180,7 +180,7 @@ final class Bridge: @unchecked Sendable {
         get { drafts[index] }
         set { drafts[index] = newValue }
     }
-    var approved: [Draft] { drafts.filter(\.approved).map {resolved($0)} }
+    var approved: [Draft] { linkedPlan }
     func select(_ i: Int) {
         guard drafts.indices.contains(i) else { return }
         playing = false; wordIndex=0; index = i; frame = drafts[i].layers.isEmpty ? drafts[i].entrance.last : max(0,drafts[i].exit.first-1)

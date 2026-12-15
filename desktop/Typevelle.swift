@@ -88,7 +88,11 @@ struct SidePanel:View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
-                Text("Titles").fontWeight(.semibold)
+                Menu("Titles") {
+                    ForEach(BulkEdit.allCases,id:\.self){edit in
+                        Button(edit.rawValue){model.batchEdit(edit)}
+                    }
+                }.fixedSize().help("Copy from selection to included titles. Changed drafts need fresh approval.")
                 Text("\(model.drafts.count)").foregroundStyle(.secondary)
                 Spacer()
                 SymbolButton("minus","Remove draft"){model.deleteSelected()}
@@ -232,8 +236,8 @@ struct Workspace:View {
             if model.generating {
                 Button("Cancel"){model.worker?.cancel()}
             } else {
-                Button("Review  ·  \(model.approved.count)"){model.review=true}
-                    .disabled(model.approved.isEmpty || model.busy)
+                Button("Review  ·  \(model.includedCount)"){model.review=true}
+                    .disabled(model.includedCount==0 || model.busy)
                     .buttonStyle(.borderedProminent).tint(Color.steel).foregroundStyle(.black)
             }
         }.padding(.horizontal,12).frame(height:42)
@@ -300,7 +304,8 @@ struct Review:View {
         VStack(alignment:.leading,spacing:14) {
             Text("Review titles").font(.title2.weight(.medium))
             Text(model.context?.name ?? "Offline").foregroundStyle(.secondary)
-            if model.approved.count>100 && model.approved.contains(where:{$0.profile=="Cinematic" || $0.layers.count>1}) {
+            if model.includedCount>300 {Text("Include at most 300 titles per job.").foregroundStyle(Color.amberInk)}
+            if model.includedCount>100 && model.approved.contains(where:{$0.profile=="Cinematic" || $0.layers.count>1}) {
                 Text("Large plan with motion blur or layered titles. Test a short range before generating the whole timeline.").foregroundStyle(Color.amberInk)
             }
             List(model.approved) { item in
@@ -319,7 +324,7 @@ struct Review:View {
                 Button("Back"){model.review=false}.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Generate on copy"){model.review=false; model.run("generate")}
-                    .disabled(model.context?.lab != true || !model.approved.allSatisfy(\.valid))
+                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !model.approved.allSatisfy(\.valid))
             }
         }.padding(22).frame(width:510,height:380)
     }

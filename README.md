@@ -60,3 +60,8 @@ preset IDs take priority on import. Right-click to favorite or organize
 a preset. Editing a built-in creates a local copy. Imported data is
 validated against supported style and motion fields. The library excludes
 phrase wording. Names and collection labels are included in exports.
+
+The **Titles** menu includes or excludes drafts in bulk. It can copy the
+selected draft’s typography, position, main motion or render profile to
+other included titles. Check changed items again before generating.
+Jobs are limited to 300 titles. See [release review](docs/RELEASE.md).

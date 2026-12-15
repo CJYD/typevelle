@@ -86,3 +86,18 @@ still the app used 14.8, 14.5, 14.9 and 14.5% CPU, 168192–168256 KiB RSS.
 With a Resolve reference captured at frame 86430 it used 14.3, 14.8, 12.8
 and 13.9% CPU, 169104–169376 KiB RSS. The small sample shows no obvious
 CPU increase. The image is a static proxy. No inference about GPU cost.
+
+## Layered 4K run with cache off
+
+The lab reported perfRenderCacheMode none. A 239-frame 3840×2160
+23.976 timeline used the local 1920×1080 H.264 High L4.0 synthetic linked
+fixture with two overlapping native word stacks. During overlap there
+were nine Text+ nodes, seven merges and two MediaOuts plus modifiers.
+Typevelle was closed. SDK polling blocked during playback, returning
+offset 0 then 239 after 10.14 seconds. Timing within the clip is inferred.
+A separate process sampled IOAccelerator Device Utilization via ioreg
+about every 0.24 s. Median whole-system GPU was 51.5% before playback
+(16 samples), 55% during approximate seconds 1–5 (17), 55% in the
+footage-only tail (18) and 53.5% afterward (16). These readings include
+all other software. No inference about individual presented frames or
+camera footage performance is possible from these counters.

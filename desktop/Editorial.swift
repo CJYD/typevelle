@@ -111,3 +111,61 @@ extension Studio {
         status="Crossfade · \(overlap) frames across two tracks"
     }
 }
+
+enum BulkEdit:String,CaseIterable {
+    case include="Include valid drafts",exclude="Exclude all",type="Copy typography",position="Copy position",motion="Copy motion",quality="Copy render profile"
+}
+extension Studio {
+    var includedCount:Int {drafts.reduce(0){$0+($1.approved ? 1:0)}}
+    func batchEdit(_ edit:BulkEdit) {
+        let source=selected
+        var plan=drafts,changed=0,skipped=0
+        for i in plan.indices {
+            var d=plan[i]
+            if edit == .exclude {d.approved=false}
+            else if edit == .include {
+                guard d.valid,d.start>=(context?.start ?? 0),d.stop<=(context?.stop ?? Int.max) else {skipped+=1;continue}
+                d.approved=true
+            } else {
+                guard d.approved,i != index else {continue}
+                switch edit {
+                case .type:
+                    guard d.layers.count==source.layers.count else {skipped+=1;continue}
+                    d.style=source.style
+                    for j in d.layers.indices {d.words?[j].style=source.layers[j].style}
+                case .position:d.x=source.x;d.y=source.y
+                case .quality:d.quality=source.profile
+                case .motion:
+                    guard source.valid,d.duration>=4 else {skipped+=1;continue}
+                    let ratio=Double(d.duration-1)/Double(source.duration-1)
+                    func scale(_ stage:Stage)->Stage {
+                        var result=stage
+                        result.first=Int((Double(stage.first)*ratio).rounded())
+                        result.last=Int((Double(stage.last)*ratio).rounded())
+                        return result
+                    }
+                    d.entrance=scale(source.entrance);d.exit=scale(source.exit)
+                    d.keys=source.keys?.map { k in
+                        var item=k;item.frame=Int((Double(k.frame)*ratio).rounded());return item
+                    }
+                default:break
+                }
+                guard d.valid else {skipped+=1;continue}
+                if d != plan[i] {d.approved=false}
+            }
+            if plan[i] != d {plan[i]=d;changed+=1}
+        }
+        if changed>0 {drafts=plan}
+        status="Changed \(changed) · skipped \(skipped). Review inclusion before generating."
+    }
+    var linkedPlan:[Draft] {
+        var plan=drafts.filter(\.approved)
+        let order=plan.indices.sorted {plan[$0].start==plan[$1].start ? $0<$1:plan[$0].start<plan[$1].start}
+        var previous:Draft?,group:Draft?
+        for i in order {
+            if group?.start != plan[i].start {previous=group;group=plan[i]}
+            plan[i]=plan[i].matching(previous)
+        }
+        return plan
+    }
+}

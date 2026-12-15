@@ -69,3 +69,15 @@ of width, 35% from the top. THE drifts over frames 0–5, LIGHT pops over
 right over 24–33. All four exit together. The second stack inherits 315°.
 All nine layers passed full readback. Inspected the right-side hold at
 offset 60. Resolve completed the 131-frame Word Motion MP4 in 1.225 s.
+
+## Packaged bridge · final local pass
+
+Ran the bundled child with its exact application working directory,
+Python executable and isolation flags. It read 15 native words from
+a new 1920×1080 speech timeline and generated two independently animated
+titles on TYPEVELLE — Review b79b49. The source inventory was unchanged.
+V2 contained four Text+ nodes over [86423,86480). V3 contained five over
+[86468,86523). A1 was unlocked. The PNG exported at offset 60 matched the
+standalone Word Motion study byte for byte. The project was saved and
+left on that review copy. This pass exercised the packaged bridge from
+a harness. Earlier acceptance used the interactive app.
