@@ -161,7 +161,7 @@ struct StageCanvas:View {
                         Artwork(model:model,item:effective,w:w,h:h,selected:selected,localFrame:at-item.start)
                     } else {
                         ForEach(Array(item.layers.enumerated()),id:\.element.id) { i,layer in
-                            Artwork(model:model,item:effective.child(layer),w:w,h:h,selected:selected,localFrame:at-item.start,word:i)
+                            Artwork(model:model,item:effective.child(layer,frame:at-item.start),w:w,h:h,selected:selected,localFrame:at-item.start,word:i)
                         }
                     }
                 }

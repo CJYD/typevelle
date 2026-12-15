@@ -12,6 +12,19 @@ import Foundation
         precondition(engine.rank("120 fps",previous:"").0 > engine.rank("Looks very nice",previous:"").0)
         var captions=engine; captions.mode="Captions"
         precondition(captions.suggestions(cues,fps:25,end:15000).count==300)
+        var cap=captions.suggestions(Array(cues.prefix(5)),fps:25,end:50)[0]
+        var invalidCaption=cap
+        invalidCaption.sourceCues?[0].stop=15
+        precondition(!invalidCaption.caption(aspect:16/9,lines:2))
+        precondition(cap.caption(aspect:16/9,lines:2) && cap.layers.count==5)
+        precondition(Set(cap.layers.map(\.dy)).count==2)
+        for f in 0..<50 {
+            let active=cap.layers.filter{cap.child($0,frame:f).style.color != $0.style.color}
+            precondition(active.count==1 && active[0].id==cap.layers[f/10].id)
+        }
+        if CommandLine.arguments.contains("--captions") {
+            print(String(decoding:try JSONEncoder().encode(cap),as:UTF8.self))
+        }
         let model=Studio()
         var a=Draft(),b=Draft();a.start=0;b.start=60;b.stop=156;model.drafts=[a,b]
         model.dissolve()

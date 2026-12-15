@@ -8,6 +8,7 @@ struct WordLayer:Codable,Identifiable,Equatable {
     var style:TypeStyle
     var main:Bool
     var motion:Stage?
+    var accent:Accent?
 }
 extension Draft {
     mutating func recoverTiming(from cues:[Cue]) {
@@ -28,18 +29,19 @@ extension Draft {
         layers.count<=12 && layers.allSatisfy {
             !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
             (0...1).contains(x+$0.dx) && (0...1).contains(y+$0.dy) &&
-            ($0.motion.map{$0.safe && $0.first==0} ?? true) && $0.onset>=0 && $0.onset<exit.first && $0.style.safe
+            ($0.accent?.valid(duration) ?? true) && ($0.motion.map{$0.safe && $0.first==0} ?? true) && $0.onset>=0 && $0.onset<exit.first && $0.style.safe
         }
     }
-    func child(_ word:WordLayer)->Draft {
+    func child(_ word:WordLayer,frame:Int = -1)->Draft {
         var d=self; d.words=nil; d.text=word.text; d.style=word.style
+        if let a=word.accent,frame>=a.first && frame<a.last {d.style.color=a.color}
         d.x+=word.dx;d.y+=word.dy
         let stage=word.motion ?? entrance
         d.entrance=stage
         d.entrance.first=max(stage.first,word.onset)
         d.entrance.last=min(exit.first,d.entrance.first+stage.last-stage.first)
-        if word.onset>0 && ["none","slide"].contains(entrance.kind) {
-            d.entrance.kind=entrance.kind=="slide" ? "drift":"fade"
+        if word.onset>0 && ["none","slide"].contains(stage.kind) {
+            d.entrance.kind=stage.kind=="slide" ? "drift":"fade"
         }
         return d
     }
@@ -109,7 +111,7 @@ extension Studio {
         if rows.count==d.layers.count {
             for i in rows.indices {
                 let old=d.layers[i]
-                rows[i].motion=old.motion;rows[i].id=old.id;rows[i].onset=old.onset;rows[i].text=old.text
+                rows[i].accent=old.accent;rows[i].motion=old.motion;rows[i].id=old.id;rows[i].onset=old.onset;rows[i].text=old.text
                 let size=rows[i].style.size;rows[i].style=old.style;rows[i].style.size=size
             }
         }
@@ -142,6 +144,7 @@ struct WordInspector:View {
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
             Menu("Build layout") {
+                Button("Active word captions"){model.captionSelection()}
                 ForEach(LayoutKind.allCases,id:\.self){layout in Button(layout.rawValue){model.layout(layout)}}
             }.disabled(!model.selected.layers.isEmpty)
             HStack {
@@ -184,6 +187,7 @@ struct WordInspector:View {
                     HStack {
                         Text("Tracking");Slider(value:word.style.tracking,in:0.4...2)
                     }
+                    AccentControl(word:word)
                     Toggle("Custom word entrance",isOn:Binding(get:{word.wrappedValue.motion != nil},set:{on in
                         var stage=model.resolved(model.selected).entrance
                         stage.last=max(1,stage.last-stage.first);stage.first=0

@@ -81,3 +81,13 @@ V2 contained four Text+ nodes over [86423,86480). V3 contained five over
 standalone Word Motion study byte for byte. The project was saved and
 left on that review copy. This pass exercised the packaged bridge from
 a harness. Earlier acceptance used the interactive app.
+
+## Word highlighting
+
+A Swift fixture with five synthetic word intervals was compiled into
+five native Text+ layers in one 50-frame 1080p lab title. Numeric and
+RGB readback passed for all 250 layer frames. Inspected exported frames
+10 and 41 showing the accent on “new” and “4K.” respectively. No speech
+recognition accuracy is inferred from this fixture. A Swift test also
+refuses overlapping cues. A separate fix aligns delayed word motion in
+the preview with the word's own entrance instead of the parent's kind.

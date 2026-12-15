@@ -95,7 +95,7 @@ enum Store {
               let value=try? JSONDecoder().decode(Archive.self,from:data),
               value.schema==1,value.token==token,value.drafts.indices.contains(value.selected),
               Set(value.drafts.map(\.id)).count==value.drafts.count,
-              value.drafts.allSatisfy({$0.layers.allSatisfy{$0.style.safe} && $0.style.safe && $0.entrance.safe && $0.exit.safe &&
+              value.drafts.allSatisfy({$0.layers.allSatisfy{$0.style.safe && ($0.accent?.valid(36000) ?? true)} && $0.style.safe && $0.entrance.safe && $0.exit.safe &&
                   $0.start>=0 && $0.start<100_000_000 && $0.stop>=0 && $0.stop<100_000_000}),
               (1...120).contains(value.analysis.density), (0...10).contains(value.analysis.gap)
         else {return nil}

@@ -1,7 +1,7 @@
 """An opt-in short editorial stack. Each independently timed run remains editable."""
 from dataclasses import replace
 
-from .animation import Composition, Style, Stage
+from .animation import Composition, Style, Stage, Accent
 
 
 def pieces(group: Composition, rows: list) -> list[Composition]:
@@ -22,6 +22,7 @@ def pieces(group: Composition, rows: list) -> list[Composition]:
         stage = replace(motion, first=start, last=end)
         if stage.kind in ("none", "slide") and first:
             stage = replace(stage, kind="drift" if stage.kind=="slide" else "fade")
-        result.append(replace(group, text=row["text"], style=Style(**row["style"]),
+        accent=Accent(**row["accent"]) if row.get("accent") is not None else None
+        result.append(replace(group, accent=accent, text=row["text"], style=Style(**row["style"]),
                               x=group.x+row["dx"], y=group.y-row["dy"], entrance=stage))
     return result or [group]

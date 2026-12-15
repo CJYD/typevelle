@@ -7,6 +7,8 @@ struct Editorial: Codable {
     var gap = 0.5
     var maxWords = 7
     var terms = ""
+    var lines:Int?
+    var highlight:Bool?
     func phrases(_ cues:[Cue],fps:Double) -> [[Cue]] {
         var result=[[Cue]](), group=[Cue]()
         for cue in cues {
@@ -59,6 +61,7 @@ struct Editorial: Codable {
             let length=min(end-q.start,max(4,last.stop-first.start))
             guard length>=4 else {continue}
             q.fit(length)
+            q.sourceCues=chunk;q.ruleScore=score-30*repeatCount
             q.onsets=chunk.map{$0.start-first.start}
             q.original=text;q.text=text;q.reason=reason;q.precision=first.precision
             q.approved=false
@@ -85,13 +88,20 @@ struct Editorial: Codable {
 extension Studio {
     func analyze() {
         guard let c=context else {return}
-        let proposals=editorial.suggestions(c.cues,fps:c.fps,end:c.stop)
+        var proposals=editorial.suggestions(c.cues,fps:c.fps,end:c.stop)
+        var fallback=0
+        if editorial.mode=="Captions" && editorial.highlight==true {
+            for i in proposals.indices {
+                if !proposals[i].caption(aspect:c.aspect,lines:editorial.lines ?? 1) {fallback+=1}
+            }
+        }
         var count=0
         for item in proposals where !drafts.contains(where:{$0.original==item.original && $0.start==item.start}) {
             drafts.append(item);count+=1
         }
         if count>0 { select(drafts.count-count) }
         status=count>0 ? "\(count) suggestions · check Include to approve" : "No new suggestions for this selection"
+        if fallback>0 {status+=" · \(fallback) plain captions without usable word timing"}
     }
     func dissolve() {
         guard let i=drafts.indices.filter({drafts[$0].approved && drafts[$0].start > selected.start})

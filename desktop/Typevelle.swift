@@ -135,6 +135,10 @@ struct SidePanel:View {
                     Stepper("\(model.editorial.density) per minute",value:$model.editorial.density,in:1...120)
                     Stepper("Up to \(model.editorial.maxWords) words",value:$model.editorial.maxWords,in:1...25)
                     Stepper("Gap \(model.editorial.gap,specifier:"%.2f") s",value:$model.editorial.gap,in:0...10,step:0.25)
+                    if model.editorial.mode=="Captions" {
+                        Toggle("Highlight spoken words",isOn:Binding(get:{model.editorial.highlight==true},set:{model.editorial.highlight=$0}))
+                    }
+                    Stepper("Lines · \(model.editorial.lines ?? 1)",value:Binding(get:{model.editorial.lines ?? 1},set:{model.editorial.lines=$0}),in:1...4)
                     TextField("Priority terms, comma separated",text:$model.editorial.terms)
                 }
                 TextField("Search transcript",text:$model.search).focused($searching)

@@ -86,6 +86,8 @@ def verify_motion(clip, title, full=False, node=None):
     aspect = node.Width[0]/node.Height[0]
     frames = range(title.stop-title.start) if full else {
         0, title.entrance.first, title.entrance.last, title.exit.first, title.exit.last, title.stop-title.start-1}
+    if title.accent and not full:
+        frames.update(title.accent.edges(title.stop-title.start))
     for f in frames:
         if title.count:
             require(node.StyledText[f] == title.label(f), "Number animation mismatch")

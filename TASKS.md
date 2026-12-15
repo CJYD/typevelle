@@ -92,3 +92,13 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Recorded a separate GPU sampler and the playback endpoint in docs/PERFORMANCE.md. Viewer drop telemetry unavailable.
 - [x] 88 Bulk-edit reviewed drafts and verify linked motion at 300-title scale
   - 300 reverse-ordered titles resolved in 0.50 ms in Swift. Bulk copy preserved the source and cleared approvals on changed drafts.
+
+## Specification audit · editing and generation
+- [x] 100 Use exact spoken intervals to highlight active caption words in preview and native Text+
+  - Verified 250 native layer frames and inspected the two-line caption in Studio at offsets 10 and 41.
+- [ ] 101 Add timeline range, duration limits, line count, motion intensity and manual transcript selection
+- [ ] 102 Export review plans with source, ranking evidence, transitions and relative destination tracks
+- [ ] 103 Populate font selectors from the installed Fusion catalog and warn on missing styles
+- [ ] 104 Verify the revised application, staged package and bundled bridge
+- [ ] 105 Expand coordinated transitions beyond crossfades and directional inheritance
+- [ ] 106 Extend native typography with outlines, shadows, line spacing and case controls

@@ -70,6 +70,8 @@ struct Draft: Codable, Identifiable, Equatable {
     }
     var keys:[MotionKey]?
     var words:[WordLayer]?
+    var sourceCues:[Cue]?
+    var ruleScore:Int?
     var onsets:[Int]?
     var followPrevious:Bool?
     var original = "", reason = "Manual", precision = "manual", approved = true
@@ -192,7 +194,7 @@ final class Bridge: @unchecked Sendable {
         item.fit(min(hi-item.start, cue.map { max(4,$0.stop-$0.start) } ?? 96))
         if let cue {
             item.text = cue.text; item.original = cue.text
-            item.precision = cue.precision; item.reason = "Transcript"
+            item.sourceCues=[cue];item.precision = cue.precision; item.reason = "Transcript"
         }
         drafts.append(item); select(drafts.count-1)
     }

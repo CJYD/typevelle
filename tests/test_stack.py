@@ -30,3 +30,13 @@ class WordTest(TestCase):
         self.assertEqual(a.exit,b.exit)
         with self.assertRaises(ValueError):
             pieces(self.title,[dict(hero,motion=asdict(Stage("fade",2,7)))])
+
+    def test_accent_bounds(self):
+        from typevelle.animation import keyframes
+        accent=dict(first=10,last=19,color=[1,.5,0])
+        layer,=pieces(self.title,[dict(self.word,accent=accent)])
+        self.assertEqual([layer.sample(f,1)["Green1"] for f in [9,10,18,19]],[1,.5,.5,1])
+        self.assertEqual(set(keyframes(layer,1)["Green1"]),{0,9,10,18,19,49})
+        for change in (dict(first=-1),dict(last=51),dict(color=[2,1,1])):
+            with self.assertRaises(ValueError):
+                pieces(self.title,[dict(self.word,accent=dict(accent,**change))])

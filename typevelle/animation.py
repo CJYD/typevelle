@@ -83,6 +83,16 @@ def interpolate(keys, frame):
 
 
 @dataclass(frozen=True)
+class Accent:
+    first: int
+    last: int
+    color: tuple[float,float,float]
+
+    def edges(self, duration: int) -> set[int]:
+        return {i for i in (self.first-1,self.first,self.last-1,self.last) if 0<=i<duration}
+
+
+@dataclass(frozen=True)
 class Composition:
     text: str
     start: int
@@ -95,6 +105,7 @@ class Composition:
     keys: tuple[Key, ...] = ()
     count: bool = False
     quality: str = "Balanced"
+    accent: Accent | None = None
 
     def label(self, frame):
         if not self.count:
@@ -105,6 +116,11 @@ class Composition:
         return str((2*int(self.text)*n+span)//(2*span))
 
     def __post_init__(self):
+        if self.accent:
+            a=self.accent
+            if (type(a.first) is not int or type(a.last) is not int or not 0<=a.first<a.last<=self.stop-self.start
+                    or len(a.color)!=3 or any(not 0<=v<=1 for v in a.color)):
+                raise ValueError("Invalid accent timing or color")
         if self.quality not in ("Performance","Balanced","Cinematic"):
             raise ValueError("Unsupported profile")
         if type(self.count) is not bool or self.count and not (
@@ -153,6 +169,9 @@ class Composition:
                 values[channel]*=v
             if channel=="Opacity1":
                 values[channel]=min(1.,max(0.,values[channel]))
+        if self.accent:
+            color=self.accent.color if self.accent.first<=frame<self.accent.last else self.style.color
+            values.update(zip(("Red1","Green1","Blue1"),color))
         return values
 
 
@@ -169,6 +188,8 @@ def keyframes(title: Composition, aspect: float) -> dict[str, dict[int, float]]:
     a, b = title.entrance, title.exit
     times = sorted({0, *range(a.first, a.last+1), *range(b.first, b.last+1), title.stop-title.start-1})
     extra=set(times)
+    if title.accent:
+        extra.update(title.accent.edges(title.stop-title.start))
     for channel in {k.channel for k in title.keys}:
         group=sorted((k for k in title.keys if k.channel==channel),key=lambda k:k.frame)
         extra.update(k.frame for k in group)
