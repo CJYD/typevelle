@@ -28,3 +28,28 @@ Independent 1080p MP4 render took 1.185 s in Resolve with Typevelle closed.
 the 15 s target. Fresh disposable timeline with a tail audio fixture. This
 includes preflight, inventory comparisons, journaling, signature capture
 and boundary verification. No background footage during title intervals.
+
+## Lab scale test · 14 December
+
+Same local machine and Studio version. Sequential 44-frame fades starting
+every 48 frames at 23.976, one Text+ and MediaOut per clip, one visible at
+a time over black, PCM fixture after the last title. Warm Edit page.
+Cache uncontrolled. Elapsed wall time includes protection, placement,
+motion readback at stage boundaries and ownership receipts. Excludes
+timeline setup and final project save. See scripts/benchmark.py.
+
+| Width | Verified | Seconds |
+| --- | ---: | ---: |
+| 3840 | 10 | 5.056 |
+| 1920 | 30 | 15.049 |
+| 1920 | 50 | 25.065 |
+| 3840 | 100 | 50.064 |
+| 1920 | 300 | 150.119 |
+
+A separate run stopped on project change at 160. After the user returned
+to the lab we matched all clip IDs and audio against the interrupted job
+and restored the audio lock. The 300-title result above used a new timeline.
+Python line timing attributed 96.35 s to seeking and confirming the tail,
+20.37 s to the staging inventory and 9.06 s to checking the destination.
+Skipping a redundant seek when already at the tail took 14.622 s on a
+fresh 30-title run. The narrow margin needs repeat testing.

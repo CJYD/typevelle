@@ -72,7 +72,7 @@ enum Store {
 }
 extension Studio {
     func saveDrafts() {
-        guard let c=context else {return}
+        guard let c=context,!studying else {return}
         let imported = ["srt","vtt","json"].contains(c.cues.first?.provider ?? "") ? c.cues : nil
         do {
             try Store.save(Archive(token:c.token,drafts:drafts,selected:index,analysis:editorial,imported:imported),c.token+".json")

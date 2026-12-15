@@ -48,7 +48,15 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Completed the live lab workflow over two passes. Both review copies rendered with the app closed and remained editable after project reload. See docs/ACCEPTANCE.md.
 
 ## Phases 7–9 · Library, performance and distribution
-- [ ] 70 Expand typography, layouts, motion presets and keyframe controls
+- [x] 70 Expand typography, layouts, motion presets and keyframe controls
+  - Eight starter presets and six editable channels. All 90 frames of a native keyframe study passed readback.
+- [ ] 71 Verify character animation, animated numbers and multi-part editorial layouts
+- [ ] 72 Preserve individual word styles and timing in reusable presets
+- [ ] 73 Verify selected-title receipt lookup and confirmation in Studio
+- [ ] 74 Test draft undo, redo, search and keyboard navigation
+- [ ] 75 Implement quality controls and complexity warnings
+- [x] 76 Document generation scale and interrupted job recovery
+  - 300 titles verified after an interrupted trial. A fresh 30-title run took 14.622 seconds. See docs/PERFORMANCE.md.
 - [ ] 80 Profile startup, idle, analysis, previews, generation and Resolve playback
 - [ ] 90 Build and test local packaging, install, uninstall and compatibility documentation
 - [ ] 91 Review public release readiness, signing, notarization, licensing and name clearance

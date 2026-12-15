@@ -54,13 +54,14 @@ struct Draft: Codable, Identifiable, Equatable {
     var style = TypeStyle()
     var entrance = Stage(kind:"drift",first:0,last:14)
     var exit = Stage(kind:"fade",first:80,last:95)
+    var keys:[MotionKey]?
     var words:[WordLayer]?
     var onsets:[Int]?
     var followPrevious:Bool?
     var original = "", reason = "Manual", precision = "manual", approved = true
     var duration: Int { stop-start }
     var valid: Bool {
-        stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
+        keysValid && stackValid && style.safe && !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && text.count <= 2000 &&
         entrance.first >= 0 && entrance.first < entrance.last && entrance.last <= exit.first &&
         exit.first < exit.last && exit.last < duration && (0...1).contains(x) && (0...1).contains(y)
     }
@@ -75,6 +76,7 @@ struct Request: Encodable {
     var op: String
     var token: String?
     var track = 0
+    var receipt:String?
     var titles: [Draft]?
     var confirmed: Bool?
     var frame: Int?
@@ -82,7 +84,7 @@ struct Request: Encodable {
     var kind: String?
 }
 struct Reply: Decodable {
-    var message, error, image: String?
+    var message, error, image, receipt: String?
     var cues: [Cue]?
     var frame: Int?
 }
@@ -127,6 +129,7 @@ final class Bridge: @unchecked Sendable {
         set {if clock.frame != newValue {clock.frame=newValue}}
     }
     @Published var playing = false
+    @Published var sequence = false
     @Published var reference: NSImage?
     @Published var referenceFrame: Int?
     @Published var guides = true
@@ -140,6 +143,9 @@ final class Bridge: @unchecked Sendable {
     @Published var side = true
     @Published var inspector = true
     @Published var review = false
+    @Published var confirmRemoval=false
+    var pendingReceipt:String?
+    var removalLabel=""
     @Published var editorial=Editorial()
     @Published var wordIndex=0
     @Published var overlap=12
@@ -176,7 +182,13 @@ final class Bridge: @unchecked Sendable {
     }
     func run(_ op:String, text:String? = nil, kind:String? = nil) {
         guard !busy else { return }
+        if studying && op != "read" {status="Refresh Resolve to leave the local study.";return}
         var req = Request(op:op,token:context?.token,track:track)
+        if op=="remove" {
+            req.receipt=pendingReceipt
+            pendingReceipt=nil
+            req.confirmed=true
+        }
         if op=="generate" { req.titles=approved; req.confirmed=true }
         if op=="seek" { req.frame=selected.start }
         req.text=text; req.kind=kind
@@ -191,14 +203,17 @@ final class Bridge: @unchecked Sendable {
                 let decoder=JSONDecoder()
                 let reply=try decoder.decode(Reply.self,from:data)
                 if let issue=reply.error { status=issue; return }
-                if op=="read" {
+                if op=="inspectRemoval",let receipt=reply.receipt,let detail=reply.message {
+                    pendingReceipt=receipt;removalLabel=detail;confirmRemoval=true
+                    status="Verified Typevelle clip receipt"
+                } else if op=="read" {
                     let next=try decoder.decode(Context.self,from:data)
                     let changed=next.token != context?.token
                     if changed {saveDrafts()}
                     let previousCues=context?.cues
                     context=next
                     if changed {
-                        reference=nil; referenceFrame=nil
+                        playing=false;sequence=false;reference=nil; referenceFrame=nil
                         index=0
                         var item=Draft()
                         item.start=max(next.start,min(next.playhead,next.stop-96))

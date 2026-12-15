@@ -30,3 +30,19 @@ class Jobs(TestCase):
         guard(manager, ("project","timeline"))
         with self.assertRaises(RuntimeError):
             guard(manager, ("project","other"))
+
+    def test_readback_and_consumption(self):
+        from typevelle.jobs import find_receipt
+        from dataclasses import asdict
+        with TemporaryDirectory() as d:
+            folder = Path(d)
+            receipt = Owned("p","t","a",2,"signature")
+            journal = Journal(folder)
+            journal.log("bound",project="p",timeline="t")
+            journal.log("verified",**asdict(receipt))
+            self.assertEqual(find_receipt(folder, ("p","t"), "a")[1],receipt)
+            with self.assertRaises(RuntimeError):
+                find_receipt(folder, ("p","wrong"), "a")
+            journal.log("removing",clip="a")
+            with self.assertRaises(RuntimeError):
+                find_receipt(folder, ("p","t"), "a")

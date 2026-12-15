@@ -55,6 +55,33 @@ class Style:
             raise ValueError("Invalid typography")
 
 
+CHANNELS = {"X":(-1.,1.), "Y":(-1.,1.), "Size":(.1,4.), "AngleZ":(-360.,360.),
+            "Opacity1":(0.,1.), "CharacterSpacing":(.1,3.)}
+
+
+@dataclass(frozen=True)
+class Key:
+    channel: str
+    frame: int
+    value: float
+    curve: str = "linear"
+
+    def __post_init__(self):
+        lo, hi = CHANNELS[self.channel]
+        if type(self.frame) is not int or not lo<=self.value<=hi or self.curve not in CURVES:
+            raise ValueError("Invalid key")
+
+
+def interpolate(keys, frame):
+    if frame<=keys[0].frame:
+        return keys[0].value
+    for left,right in zip(keys,keys[1:]):
+        if frame<=right.frame:
+            u=(frame-left.frame)/(right.frame-left.frame)
+            return left.value+(right.value-left.value)*ease(left.curve,u)
+    return keys[-1].value
+
+
 @dataclass(frozen=True)
 class Composition:
     text: str
@@ -65,8 +92,12 @@ class Composition:
     entrance: Stage
     exit: Stage
     style: Style = Style()
+    keys: tuple[Key, ...] = ()
 
     def __post_init__(self):
+        if (len(self.keys)>128 or len({(k.frame,k.channel) for k in self.keys})!=len(self.keys)
+                or any(not 0<=k.frame<self.stop-self.start for k in self.keys)):
+            raise ValueError("Duplicate or out-of-range keyframe")
         if (not self.text.strip() or len(self.text) > 2000 or type(self.start) is not int
                 or type(self.stop) is not int or self.start < 0
                 or not 0 <= self.x <= 1 or not 0 <= self.y <= 1
@@ -88,13 +119,25 @@ class Composition:
         distance = amount*stage.distance*(-1 if incoming else 1) if kind in ("slide", "drift") else 0
         scale = {"scale": .32, "pop": .16}.get(kind, 0)
         pop = .065*sin(pi*amount) if kind == "pop" else 0.
-        return dict(X=self.x+distance*cos(radians(stage.angle))/aspect,
+        values = dict(X=self.x+distance*cos(radians(stage.angle))/aspect,
                     Y=self.y+distance*sin(radians(stage.angle)),
                     Opacity1=1. if kind in ("none","slide","write") else max(0., min(1., alpha)),
                     Size=self.style.size*(1-scale*amount+pop),
                     CharacterSpacing=self.style.tracking+(.32*amount if kind == "tracking" else 0),
                     End=max(0., min(1., 1-amount)) if kind == "write" else 1.,
                     AngleZ=amount*(-8 if incoming else 8) if kind == "turn" else 0.)
+        for channel in {key.channel for key in self.keys}:
+            keys=sorted((k for k in self.keys if k.channel==channel),key=lambda k:k.frame)
+            v=interpolate(keys,frame)
+            if channel in ("X","AngleZ"):
+                values[channel]+=v
+            elif channel=="Y":
+                values[channel]-=v
+            else:
+                values[channel]*=v
+            if channel=="Opacity1":
+                values[channel]=min(1.,max(0.,values[channel]))
+        return values
 
 
 def crossfade(a: Composition, b: Composition, length: int) -> tuple[Composition, Composition]:
@@ -109,7 +152,14 @@ def keyframes(title: Composition, aspect: float) -> dict[str, dict[int, float]]:
     """Remove collinear samples. Hold intervals require only boundary keys."""
     a, b = title.entrance, title.exit
     times = sorted({0, *range(a.first, a.last+1), *range(b.first, b.last+1), title.stop-title.start-1})
-    samples = [(f, title.sample(f, aspect)) for f in times]
+    extra=set(times)
+    for channel in {k.channel for k in title.keys}:
+        group=sorted((k for k in title.keys if k.channel==channel),key=lambda k:k.frame)
+        extra.update(k.frame for k in group)
+        for left,right in zip(group,group[1:]):
+            if left.curve!="linear":
+                extra.update(range(left.frame,right.frame))
+    samples = [(f, title.sample(f, aspect)) for f in sorted(extra)]
     result = {}
     for key in samples[0][1]:
         points = []

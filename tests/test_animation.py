@@ -36,3 +36,13 @@ class Motion(TestCase):
     def test_conflict(self):
         with self.assertRaises(ValueError):
             replace(self.title,exit=Stage("fade",10,20))
+
+    def test_keyframes(self):
+        d=replace(self.title,keys=(Key("X",5,0),Key("X",25,.2),Key("Y",4,-.08),
+                                  Key("Opacity1",10,.5),Key("AngleZ",20,4)))
+        self.assertAlmostEqual(d.sample(15,1)["X"],.6)
+        self.assertAlmostEqual(d.sample(20,1)["Y"],.58)
+        self.assertEqual(d.sample(20,1)["Opacity1"],.5)
+        self.assertEqual(d.sample(20,1)["AngleZ"],4)
+        with self.assertRaises(ValueError):
+            replace(d,keys=(Key("X",1,0),Key("X",1,1)))

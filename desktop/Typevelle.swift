@@ -10,12 +10,14 @@ import UniformTypeIdentifiers
                 .onAppear {
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps:true)
-                    model.run("read")
+                    if CommandLine.arguments.contains("--study") {model.study()}
+                    else {model.run("read")}
                 }
         }.defaultSize(width:1240,height:790)
         .windowResizability(.contentMinSize)
         .commands {
             CommandMenu("Studio") {
+                Button("Open White Stack Study"){model.study()}
                 Button("Save Plan"){model.saveDrafts()}.keyboardShortcut("s")
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
                 Button("New Title"){model.manual()}.keyboardShortcut("n")
@@ -23,6 +25,8 @@ import UniformTypeIdentifiers
                     var copy=model.selected;copy.id=UUID();copy.y=clamp(copy.y+0.08)
                     model.drafts.append(copy);model.select(model.drafts.count-1)
                 }.keyboardShortcut("d")
+                Button("Remove Selected Resolve Title…"){model.run("inspectRemoval")}
+                    .disabled(model.busy || model.context?.lab != true)
                 Button("Toggle Compact"){model.toggleLayout()}.keyboardShortcut("m",modifiers:[.command,.shift])
             }
         }
@@ -91,7 +95,7 @@ struct SidePanel:View {
                 Picker("Source",selection:$model.track) {
                     Text("Enabled audio").tag(0)
                     ForEach(model.context?.tracks ?? [],id:\.index){track in Text("A\(track.index)  \(track.name)").tag(track.index)}
-                }.labelsHidden().onChange(of:model.track){_,_ in model.run("read")}
+                }.labelsHidden().disabled(model.studying).onChange(of:model.track){_,_ in model.run("read")}
                 HStack {
                     Picker("Mode",selection:$model.editorial.mode) {
                         ForEach(Editorial.modes,id:\.self){Text($0).tag($0)}
@@ -133,13 +137,7 @@ struct SidePanel:View {
                 TextField("Preset name",text:$model.presetName)
                 Button("Save selected style"){model.savePreset()}
                 Divider()
-                ScrollView {
-                    VStack(alignment:.leading,spacing:10) {
-                        ForEach(model.presets) {p in
-                            Button(p.name){model.apply(p)}
-                        }
-                    }
-                }
+                PresetBrowser(model:model)
                 Text("Includes type, position and motion. Timing scales to the selected duration.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
@@ -175,7 +173,7 @@ struct Workspace:View {
             }
             Spacer()
             if let c=model.context {
-                Circle().fill(Color.mintInk).frame(width:6,height:6)
+                Circle().fill(model.studying ? Color.amberInk : Color.mintInk).frame(width:6,height:6)
                 if !model.compact {Text(c.name).lineLimit(1).truncationMode(.middle)}
                 Text("\(c.width) × \(c.height)  ·  \(c.fps,specifier:"%.3f")").monospacedDigit().foregroundStyle(.secondary)
             }
@@ -186,8 +184,8 @@ struct Workspace:View {
     }
     var tools:some View {
         HStack {
-            SymbolButton("camera","Grab current Resolve frame"){model.run("reference")}
-            SymbolButton("scope","Seek Resolve to selected title"){model.run("seek")}
+            SymbolButton("camera","Grab current Resolve frame"){model.run("reference")}.disabled(model.studying)
+            SymbolButton("scope","Seek Resolve to selected title"){model.run("seek")}.disabled(model.studying)
             Divider().frame(height:16)
             Button("Fit"){model.zoom=1;model.pan = .zero}.buttonStyle(.plain)
             SymbolButton("minus.magnifyingglass","Zoom out"){model.zoom=max(0.25,model.zoom/1.25)}
@@ -228,8 +226,8 @@ struct Workspace:View {
                     SymbolButton(model.playing ? "pause":"play","Play"){model.playing.toggle()}
                 }.padding(8)
                 Menu("Presets") {
-                    ForEach(model.presets) {p in Button(p.name){model.apply(p)}}
-                }.disabled(model.presets.isEmpty).padding(.horizontal,12)
+                    ForEach(model.presets+Preset.originals) {p in Button(p.name){model.apply(p)}}
+                }.padding(.horizontal,12)
                 Inspector(model:model)
                 MotionStrip(model:model).frame(height:0).clipped().hidden()
             } else {
@@ -249,6 +247,12 @@ struct Workspace:View {
             .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)){_ in model.saveDrafts()}
             .onDisappear {model.saveDrafts()}
             .onReceive(model.$drafts.debounce(for:.milliseconds(500),scheduler:RunLoop.main)){_ in model.saveDrafts()}
+            .alert("Remove selected Typevelle title?",isPresented:$model.confirmRemoval) {
+                Button("Keep",role:.cancel){model.pendingReceipt=nil}
+                Button("Remove",role:.destructive){model.run("remove")}
+            } message:{
+                Text("\(model.removalLabel). This removes one clip from the active lab timeline. Fusion and placement matched the saved receipt. External effects may be undetectable. Draft undo cannot restore the clip.")
+            }
             .tint(Color.steel).sheet(isPresented:$model.review){Review(model:model)}
     }
 }

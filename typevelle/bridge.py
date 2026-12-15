@@ -9,12 +9,12 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 import base64
 
-from .animation import Composition, Stage, Style
+from .animation import Composition, Stage, Style, Key
 from .discovery import ResolveReader, identity, target
 from .fusion import compile_stack, require
 from .stack import pieces
 from .imports import parse
-from .jobs import Batch, Journal, guard, inventory
+from .jobs import Batch, Journal, guard, inventory, selected_receipt, remove
 from .motion import frames, timecode
 from .probe import connect
 
@@ -41,7 +41,7 @@ def composition(row):
     require(isinstance(row, dict), "Invalid plan")
     style = Style(**row["style"])
     return Composition(row["text"], row["start"], row["stop"], row["x"], 1-row["y"],
-                       Stage(**row["entrance"]), Stage(**row["exit"]), style)
+                       Stage(**row["entrance"]), Stage(**row["exit"]), style, tuple(Key(**k) for k in row.get("keys") or []))
 
 
 def reference(project):
@@ -55,7 +55,7 @@ def reference(project):
 
 def execute(request):
     op = request["op"]
-    require(op in ("read","reference","seek","generate","import"), "Unknown request")
+    require(op in ("read","reference","seek","generate","import","inspectRemoval","remove"), "Unknown request")
     app = connect()
     manager = app.GetProjectManager()
     project, t = target(manager)
@@ -66,7 +66,7 @@ def execute(request):
     guard(manager, ids)
     require(ids == (d.project_id,d.uid), "Timeline changed")
     binding = Path(__file__).parent.parent/"lab.id"
-    lab = (binding.is_file() and binding.read_text().strip() == d.project_id and
+    lab = (binding.is_file() and binding.read_text().strip() == sha256(d.project_id.encode()).hexdigest() and
            (manager.GetCurrentProjectLibrary() or {}).get("ProjectLibraryType") == "Local")
     if op == "read":
         return payload(d, lab)
@@ -84,6 +84,16 @@ def execute(request):
         guard(manager, ids)
         require(t.SetCurrentTimecode(tc) and t.GetCurrentTimecode()==tc, "Seek failed")
         return dict(frame=f)
+    if op in ("inspectRemoval","remove"):
+        require(lab and not project.IsRenderingInProgress(),"Removal is limited to the idle lab.")
+        journal,owned,clip=selected_receipt(manager, ROOT/"Jobs",ids)
+        digest=sha256(json.dumps(asdict(owned),sort_keys=True).encode()).hexdigest()
+        if op=="inspectRemoval":
+            return dict(receipt=digest,message=f"V{owned.lane}, frames {clip.GetStart()}–{clip.GetEnd()-1}")
+        require(request.get("confirmed") is True and request.get("receipt")==digest,
+                "Selection changed. Nothing removed.")
+        remove(manager,owned,journal,confirmed=True)
+        return dict(message="Removed the selected title. Refresh to inspect.")
     require(lab and request.get("confirmed") is True and not project.IsRenderingInProgress(),
             "Only confirmed copies in the approved local lab are writable")
     require(d.pixel_aspect=="square" and 1 <= len(request["titles"]) <= 300,

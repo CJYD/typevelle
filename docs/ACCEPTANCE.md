@@ -37,3 +37,10 @@ The original mixed-font test and this directed variant together exercise
 the §41 workflow in the controlled lab. These are separate runs. The adjacent
 White Stack MP4 is a second layout study with the same two phrases and 315°
 travel. The exact reviewed app copy uses 285.217472°.
+
+## Extended motion controls
+
+A 90-frame native 1920×1080 study passed all-frame property readback
+for X, Y, scale, rotation, tracking and opacity, including eased X motion,
+a static Y offset, entrance drift and exit fade. This checks property
+values. The receipt-based menu additionally needs a live selection test.

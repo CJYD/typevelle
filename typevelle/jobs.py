@@ -161,7 +161,7 @@ class Batch:
         original = t.GetCurrentTimecode()
         created = 0
         for i, title in enumerate(titles):
-            self.check()
+            guard(self.manager, self.ids)
             if cancelled():
                 require(t.SetCurrentTimecode(original), "Cannot restore playhead")
                 self.journal.log("cancelled", verified=len(self.receipts))
@@ -177,12 +177,14 @@ class Batch:
                 guard(self.manager, self.ids)
                 require(t.GetTrackCount("video") == track and not t.GetItemListInTrack("video", track)
                         and t.SetTrackName("video", track, name), "Track changed")
-            self.check()
+            guard(self.manager, self.ids)
             tail = t.GetEndFrame()
             tc = timecode(tail, fps, drop)
-            require(t.SetCurrentTimecode(tc) and t.GetCurrentTimecode() == tc, "Tail unavailable")
+            if t.GetCurrentTimecode() != tc:
+                require(t.SetCurrentTimecode(tc) and t.GetCurrentTimecode() == tc, "Tail unavailable")
             self.journal.log("inserting", index=i, track=lane, start=title.start, stop=title.stop)
-            self.check()
+            guard(self.manager, self.ids)
+            require(t.GetSettings() == self.settings, "Timeline settings changed")
             require(t.GetCurrentTimecode() == tc and t.GetEndFrame() == tail, "Playhead moved")
             clip = t.InsertFusionTitleIntoTimeline("Text+")
             require(clip and clip.GetStart() == tail, "Unexpected insertion. Inspect copy")
@@ -198,9 +200,12 @@ class Batch:
                             for c in t.GetItemListInTrack("video", lane) or []), "Occupied lane")
             require(clip.SetPosition(dict(trackIndex=lane, startFrame=title.start), False), "Move failed")
             self.expected[uid] = ("video", lane, title.start, title.stop, True)
-            self.check()
+            guard(self.manager, self.ids)
+            require(clip.GetTrackTypeAndIndex()==["video",lane] and clip.GetStart()==title.start
+                    and clip.GetEnd()==title.stop and clip.GetDuration()==title.stop-title.start,
+                    "Placement mismatch")
             render(clip, title)
-            self.check()
+            guard(self.manager, self.ids)
             entry = Owned(*self.ids, uid, lane, fingerprint(clip))
             self.receipts.append(entry)
             self.journal.log("verified", **asdict(entry))
@@ -208,3 +213,44 @@ class Batch:
         require(t.SetCurrentTimecode(original), "Cannot restore playhead")
         self.journal.log("complete", verified=len(self.receipts))
         return True
+
+
+def find_receipt(folder: Path, ids: tuple[str,str], uid: str) -> tuple[Journal, Owned]:
+    """Look up a recorded, unused receipt. The client cannot supply a filename."""
+    candidates = []
+    for path in folder.glob("*.jsonl"):
+        if not re.fullmatch("[a-f0-9]{32}\\.jsonl", path.name) or path.is_symlink():
+            continue
+        if path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077:
+            continue
+        try:
+            with path.open() as file:
+                first = json.loads(next(file))
+                if first != dict(event="bound",project=ids[0],timeline=ids[1]):
+                    continue
+                rows = [json.loads(line) for line in file]
+        except (OSError, StopIteration, ValueError):
+            continue
+        if any(row.get("event") in ("removing","removed") and row.get("clip")==uid for row in rows):
+            raise RuntimeError("A previous removal was recorded. Inspect the timeline.")
+        for row in rows:
+            if (row.get("event")=="verified" and row.get("clip")==uid and
+                    (row.get("project"),row.get("timeline"))==ids):
+                owned=Owned(*ids,uid,row["lane"],row["signature"])
+                journal=Journal.__new__(Journal)
+                journal.path=path
+                candidates.append((journal,owned))
+    require(len(candidates)==1, "No unique Typevelle receipt for this clip. Nothing removed.")
+    return candidates[0]
+
+
+def selected_receipt(manager, folder, ids):
+    guard(manager,ids)
+    _, timeline=target(manager)
+    selected=timeline.GetSelectedClips() or []
+    require(len(selected)==1,"Select exactly one generated title in Resolve.")
+    clip=selected[0]
+    journal,owned=find_receipt(folder,ids,clip.GetUniqueId())
+    require(clip.GetTrackTypeAndIndex()==["video",owned.lane] and fingerprint(clip)==owned.signature,
+            "Title changed or moved. Kept in place.")
+    return journal,owned,clip

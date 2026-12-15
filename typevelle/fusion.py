@@ -46,7 +46,7 @@ def compile_motion(clip, title, node=None):
         node.Style = title.style.face
         node.Red1, node.Green1, node.Blue1 = title.style.color
         if len(keys["X"]) == len(keys["Y"]) == 1:
-            node.Center = {1: title.x, 2: title.y}
+            node.Center = {1: keys["X"][0], 2: keys["Y"][0]}
         else:
             require(node.AddModifier("Center", "XYPath"), "XYPath unavailable")
             path = node.Center.GetConnectedOutput().GetTool()

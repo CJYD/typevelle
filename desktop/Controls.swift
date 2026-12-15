@@ -176,6 +176,7 @@ struct Inspector:View {
                     Button("Crossfade next") {model.dissolve()}
                 }
                 Button("Aim exit toward next title"){model.guideNext()}
+                if !model.compact { KeyEditor(model:model).id(model.selected.id) }
                 Button("Fit motion to duration") { model.selected.fit(model.selected.duration) }
                     .disabled(model.selected.duration<4)
             }.padding(14)
@@ -204,6 +205,7 @@ struct MotionStrip:View {
         let d=model.selected
         VStack(spacing:6) {
             HStack(spacing:12) {
+                SymbolButton(model.sequence ? "rectangle.stack.fill":"rectangle","Preview all included titles"){model.playing=false;model.sequence.toggle()}
                 SymbolButton("backward.end.fill","First frame"){model.frame=0}
                 SymbolButton(model.playing ? "pause.fill":"play.fill","Preview"){model.playing.toggle()}
                 SymbolButton("forward.end.fill","Last frame"){model.frame=count}
@@ -226,6 +228,10 @@ struct MotionStrip:View {
                             model.playing=false
                             model.frame=Int((clamp(event.location.x/w)*Double(count)).rounded())
                         })
+                    ForEach(Array(Set((d.keys ?? []).map(\.frame))),id:\.self){f in
+                        Image(systemName:"diamond.fill").font(.system(size:8)).foregroundStyle(Color.steel)
+                            .position(x:point(f,w),y:8).allowsHitTesting(false)
+                    }
                     grip($model.selected.entrance.first,w,"Entrance start")
                     grip($model.selected.entrance.last,w,"Entrance end")
                     grip($model.selected.exit.first,w,"Exit start")
@@ -241,7 +247,14 @@ struct MotionStrip:View {
                     if NSApp.isHidden || NSApp.windows.allSatisfy({!$0.occlusionState.contains(.visible)}) {
                         model.playing=false;break
                     }
-                    model.frame=(base+Int(Date().timeIntervalSince(begin)*fps)) % (count+1)
+                    let elapsed=Int(Date().timeIntervalSince(begin)*fps)
+                    if model.sequence {
+                        let bounds=model.sequenceBounds
+                        let span=max(1,bounds.upperBound-bounds.lowerBound+1)
+                        model.frame=bounds.lowerBound+elapsed%span-model.selected.start
+                    } else {
+                        model.frame=(max(0,base)+elapsed) % (count+1)
+                    }
                     try? await Task.sleep(for:.milliseconds(Int(1000/min(60,fps))))
                 }
             }

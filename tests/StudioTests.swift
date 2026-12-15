@@ -47,6 +47,14 @@ import Foundation
             b.words=WordLayout.build(b,hero:1,aspect:16/9,offsets:[0,7,16,24,26])
             print(String(decoding:try JSONEncoder().encode([a,b.matching(a)]),as:UTF8.self))
         }
+        model.study()
+        precondition(model.studying && model.approved.count==2 && model.approved.allSatisfy(\.valid))
+        precondition(model.approved[1].entrance.angle==205 && model.sequenceBounds==23...122)
+        precondition(Preset.originals.count==8 && Preset.originals.allSatisfy(\.safe))
+        var keyed=model.approved[0]
+        keyed.keys=[MotionKey(channel:"X",frame:0,value:0,curve:"linear"),
+                    MotionKey(channel:"X",frame:10,value:0.1,curve:"linear")]
+        precondition(keyed.keysValid && abs(keyed.sample("X",5)-0.05)<0.00001)
         print("Swift checks passed")
     }
 }

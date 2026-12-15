@@ -35,13 +35,13 @@ struct Pose {
         let p = eased(s.curve,u), alpha = eased(s.opacity_curve,u)
         let a = incoming ? 1-p : p
         let d = ["slide","drift"].contains(s.kind) ? a*s.distance*(incoming ? -1 : 1) : 0
-        x = item.x + d*cos(s.angle * .pi/180)/aspect
-        y = item.y - d*sin(s.angle * .pi/180)
-        opacity = ["none","slide","write"].contains(s.kind) ? 1 : clamp(incoming ? alpha : 1-alpha)
+        x = item.x + item.sample("X",frame) + d*cos(s.angle * .pi/180)/aspect
+        y = item.y + item.sample("Y",frame) - d*sin(s.angle * .pi/180)
+        opacity = clamp(item.sample("Opacity1",frame) * (["none","slide","write"].contains(s.kind) ? 1 : clamp(incoming ? alpha : 1-alpha)))
         let scale = s.kind == "scale" ? 0.32 : (s.kind == "pop" ? 0.16 : 0)
-        size = item.style.size*(1-scale*a+(s.kind == "pop" ? 0.065*sin(.pi*a) : 0))
-        angle = s.kind == "turn" ? (incoming ? 8 : -8)*a : 0
-        tracking = item.style.tracking + (s.kind == "tracking" ? 0.32*a : 0)
+        size = item.sample("Size",frame)*item.style.size*(1-scale*a+(s.kind == "pop" ? 0.065*sin(.pi*a) : 0))
+        angle = (s.kind == "turn" ? (incoming ? 8 : -8)*a : 0) - item.sample("AngleZ",frame)
+        tracking = item.sample("CharacterSpacing",frame)*(item.style.tracking + (s.kind == "tracking" ? 0.32*a : 0))
         text = s.kind == "write" ? String(item.text.prefix(Int((clamp(1-a)*Double(item.text.count)).rounded()))) : item.text
     }
 }
@@ -153,7 +153,8 @@ struct StageCanvas:View {
             ForEach(model.drafts) { item in
                 let at = model.selected.start+model.frame
                 let selected = item.id==model.selected.id
-                if selected || (item.approved && item.start<=at && at<item.stop) {
+                let inRange=item.start<=at && at<item.stop
+                if (selected && (!model.sequence || inRange)) || (item.approved && inRange) {
                     let effective=model.resolved(item)
                     if item.layers.isEmpty {
                         Artwork(model:model,item:effective,w:w,h:h,selected:selected,localFrame:at-item.start)
