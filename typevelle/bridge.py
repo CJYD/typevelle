@@ -69,7 +69,13 @@ def execute(request):
     lab = (binding.is_file() and binding.read_text().strip() == sha256(d.project_id.encode()).hexdigest() and
            (manager.GetCurrentProjectLibrary() or {}).get("ProjectLibraryType") == "Local")
     if op == "read":
-        return payload(d, lab)
+        result=payload(d,lab)
+        try:
+            catalog=app.Fusion().FontManager.GetFontList()
+            result["fonts"]={k:sorted(v) for k,v in catalog.items() if k and v}
+        except (AttributeError,TypeError,RuntimeError):
+            result["warnings"].append("Fusion font catalog unavailable. Using starter fonts.")
+        return result
     require(request["token"] == version(d), "Timeline changed. Refresh before continuing")
     if op == "import":
         return dict(cues=[asdict(x) for x in parse(request["text"],request["kind"],d.fps,d.start,d.stop)])

@@ -165,21 +165,9 @@ struct WordInspector:View {
                     let word=model.wordBinding(model.wordIndex)
                     HStack {
                         TextField("Word",text:word.text)
-                        ColorPicker("Word fill",selection:word.style.tint,supportsOpacity:false).labelsHidden()
                         Button("Emphasize"){model.stack(hero:model.wordIndex)}
                     }
-                    HStack {
-                        Picker("Word font",selection:word.style.font) {
-                            ForEach(TypeStyle.families,id:\.self){Text($0).tag($0)}
-                        }.labelsHidden().onChange(of:word.wrappedValue.style.font){_,font in
-                            if !TypeStyle.faces(font).contains(word.wrappedValue.style.face) {
-                                word.wrappedValue.style.face="Regular"
-                            }
-                        }
-                        Picker("Word face",selection:word.style.face) {
-                            ForEach(TypeStyle.faces(word.wrappedValue.style.font),id:\.self){Text($0).tag($0)}
-                        }.labelsHidden()
-                    }
+                    FontControls(model:model,style:word.style)
                     HStack {
                         Text("Size");Slider(value:word.style.size,in:0.005...0.42)
                         NumberBox("Start",word.onset)

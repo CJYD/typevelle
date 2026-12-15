@@ -19,6 +19,7 @@ struct Context: Codable {
     let lab: Bool
     let tracks: [Track]
     var cues: [Cue]
+    var fonts:[String:[String]]?
     var aspect: Double {
         let ratio: Double = ["square":1.0,"16:9":1.333333333,"anamorphic":2.0][pixel] ?? 1
         return Double(width) * ratio / Double(height)

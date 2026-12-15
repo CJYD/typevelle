@@ -316,6 +316,7 @@ struct Review:View {
                         if entry.directionLinked {Text("Linked · \(item.entrance.angle,specifier:"%.1f")°").font(.caption).foregroundStyle(Color.steel)}
                     Spacer()
                     Text("\(item.start) – \(item.stop)").monospacedDigit()
+                    if model.missingFonts(item) {Text("Missing font").foregroundStyle(Color.amberInk)}
                     if !entry.available {Image(systemName:"exclamationmark.triangle").foregroundStyle(Color.amberInk)}
                 }
             }
@@ -325,7 +326,7 @@ struct Review:View {
                 Spacer()
                 Button("Export JSON…"){model.exportPlan()}
                 Button("Generate on copy"){model.review=false; model.run("generate")}
-                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !plan.entries.allSatisfy(\.available))
+                    .disabled(model.context?.lab != true || !(1...300).contains(model.includedCount) || !plan.entries.allSatisfy(\.available) || model.approved.contains(where:model.missingFonts))
             }
         }.padding(22).frame(width:640,height:450)
     }

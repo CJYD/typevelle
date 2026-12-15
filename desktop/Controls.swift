@@ -114,20 +114,7 @@ struct Inspector:View {
             if model.selected.layers.isEmpty {
                 TextField("Title",text:title.text,axis:.vertical).lineLimit(1...5)
             }
-            HStack {
-                Picker("Font",selection:title.style.font) {
-                    ForEach(TypeStyle.families,id:\.self) {Text($0).tag($0)}
-                }.labelsHidden()
-                .onChange(of:model.selected.style.font) {_,font in
-                    if !TypeStyle.faces(font).contains(model.selected.style.face) {
-                        model.selected.style.face=font=="Open Sans" ? "Semibold" : "Regular"
-                    }
-                }
-                ColorPicker("Fill",selection:title.style.tint,supportsOpacity:false).labelsHidden()
-            }
-            Picker("Face",selection:title.style.face) {
-                ForEach(TypeStyle.faces(model.selected.style.font),id:\.self){Text($0).tag($0)}
-            }
+            FontControls(model:model,style:title.style)
             HStack {
                 Text("Size")
                 Slider(value:title.style.size,in:0.005...0.35)

@@ -100,7 +100,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
   - Swift tests verified exclusive ranges, line wrapping, duration constraints, manual phrase selection, and motion amplitude.
 - [x] 102 Export review plans with source, ranking evidence, transitions and relative destination tracks
   - Exported Swift study JSON matched the actual Python lane allocator. Both titles carried source timing and ranking metadata, with a 12-frame overlap.
-- [ ] 103 Populate font selectors from the installed Fusion catalog and warn on missing styles
+- [x] 103 Populate font selectors from the installed Fusion catalog and warn on missing styles
+  - Read 342 Fusion font families. Swift checks validated missing styles for whole titles and layered words.
 - [ ] 104 Verify the revised application, staged package and bundled bridge
 - [ ] 105 Expand coordinated transitions beyond crossfades and directional inheritance
 - [ ] 106 Extend native typography with outlines, shadows, line spacing and case controls

@@ -149,6 +149,9 @@ import Foundation
         if CommandLine.arguments.contains("--plan") {print(String(decoding:bytes,as:UTF8.self))}
         model.editorial.lower=25;model.editorial.upper=47;model.manualRange()
         precondition(model.selected.original=="light changes" && !model.selected.approved)
+        model.context?.fonts=["Avenir Next":["Heavy","Demi Bold"]]
+        precondition(!model.missingFonts(model.drafts[0]) && model.missing(TypeStyle()))
+        precondition(model.families==["Avenir Next"] && model.faces("Avenir Next").count==2)
         let bulk=Studio()
         bulk.drafts=(0..<300).reversed().map { n in
             var d=Draft();d.start=n*100;d.stop=d.start+96

@@ -92,10 +92,8 @@ struct Artwork: View {
     var body:some View {
         let p = pose
         let fontSize = max(1,p.size*w*0.59)
-        let face=item.style.face.replacingOccurrences(of:" ",with:"")
-        let name = item.style.font.replacingOccurrences(of:" ",with:"") + (face=="Regular" ? "" : "-"+face)
         Text(verbatim:p.text.isEmpty ? " " : p.text)
-            .font(.custom(name,size:fontSize))
+            .font(item.style.previewFont(fontSize))
             .tracking((p.tracking-1)*fontSize*0.55)
             .foregroundStyle(item.style.tint)
             .multilineTextAlignment(.center).fixedSize()
