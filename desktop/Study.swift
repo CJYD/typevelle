@@ -26,7 +26,7 @@ extension Studio {
             let last=demo[i].duration-1
             demo[i].exit=Stage(kind:"drift",first:last-11,last:last,angle:i==0 ? 205:90,distance:0.11,curve:"in")
         }
-        drafts=demo;select(0);wordIndex=1;frame=34;sequence=true
+        drafts=demo;history=History();select(0);wordIndex=1;frame=34;sequence=true
         status="Local study · drag a stack or Shift-drag a selected word"
     }
     var sequenceBounds:ClosedRange<Int> {

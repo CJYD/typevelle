@@ -81,6 +81,17 @@ import Foundation
         fixtures.append(model.selected)
         if CommandLine.arguments.contains("--layouts") {print(String(decoding:try JSONEncoder().encode(fixtures),as:UTF8.self))}
         precondition(model.selected.label(7)=="62" && model.selected.label(14)=="123")
+        model.study()
+        precondition(!model.history.canUndo)
+        let snapshot=model.drafts
+        model.manual();model.undoDraft()
+        precondition(model.drafts==snapshot && model.history.canRedo)
+        model.undoDraft(redo:true)
+        precondition(model.drafts.count==3 && model.index==2)
+        model.deleteSelected();model.undoDraft()
+        precondition(model.index==2 && model.drafts.count==3)
+        model.study()
+        precondition(!model.history.canUndo && !model.history.canRedo)
         print("Swift checks passed")
     }
 }

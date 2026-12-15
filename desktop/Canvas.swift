@@ -196,6 +196,7 @@ struct StageCanvas:View {
                     }
                     return .handled
                 }
+                .onDeleteCommand {model.deleteSelected()}
                 .onKeyPress(.space) { model.playing.toggle();return .handled }
                 .onKeyPress("f") { model.pan = .zero; model.zoom=1;return .handled }
                 .overlay(alignment:.topLeading) {

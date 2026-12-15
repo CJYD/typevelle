@@ -16,7 +16,15 @@ import UniformTypeIdentifiers
         }.defaultSize(width:1240,height:790)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(replacing:.undoRedo) {
+                Button("Undo Draft Edit"){model.undoDraft()}.keyboardShortcut("z")
+                Button("Redo Draft Edit"){model.undoDraft(redo:true)}.keyboardShortcut("z",modifiers:[.command,.shift])
+            }
             CommandMenu("Studio") {
+                Button("Search Transcript"){
+                    if model.compact {model.toggleLayout()}
+                    model.section="Transcript";model.side=true;model.searchRequest+=1
+                }.keyboardShortcut("f")
                 Button("Open White Stack Study"){model.study()}
                 Button("Save Plan"){model.saveDrafts()}.keyboardShortcut("s")
                 Button("Refresh Resolve"){model.run("read")}.keyboardShortcut("r")
@@ -59,6 +67,7 @@ extension Studio {
     }
 }
 struct SidePanel:View {
+    @FocusState var searching:Bool
     @ObservedObject var model:Studio
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
@@ -108,7 +117,9 @@ struct SidePanel:View {
                     Stepper("Gap \(model.editorial.gap,specifier:"%.2f") s",value:$model.editorial.gap,in:0...10,step:0.25)
                     TextField("Priority terms, comma separated",text:$model.editorial.terms)
                 }
-                TextField("Search transcript",text:$model.search)
+                TextField("Search transcript",text:$model.search).focused($searching)
+                    .onChange(of:model.searchRequest,initial:true){_,n in if n>0 {searching=true}}
+                    .onExitCommand {model.search="";searching=false}
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:4) {
                         ForEach(Array((model.context?.cues ?? []).enumerated()),id:\.offset) { _,cue in

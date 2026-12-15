@@ -127,7 +127,11 @@ final class Bridge: @unchecked Sendable {
 
 @MainActor final class Studio: ObservableObject {
     @Published var context: Context?
-    @Published var drafts = [Draft()]
+    var history=History()
+    @Published var searchRequest=0
+    @Published var drafts = [Draft()] {
+        didSet {history.record(PlanSnapshot(drafts:oldValue,index:index),next:drafts)}
+    }
     @Published var index = 0
     @Published var track = 0
     @Published var status = "Connecting to Resolve…"
@@ -189,7 +193,7 @@ final class Bridge: @unchecked Sendable {
     }
     func deleteSelected() {
         guard drafts.count > 1 else { status = "Keep one draft or replace its text."; return }
-        let old = index; index = 0; drafts.remove(at:old); select(min(old,drafts.count-1))
+        let old = index; drafts.remove(at:old); select(min(old,drafts.count-1))
     }
     func run(_ op:String, text:String? = nil, kind:String? = nil) {
         guard !busy else { return }
@@ -224,6 +228,7 @@ final class Bridge: @unchecked Sendable {
                     let previousCues=context?.cues
                     context=next
                     if changed {
+                        defer {history=History()}
                         playing=false;sequence=false;reference=nil; referenceFrame=nil
                         index=0
                         var item=Draft()
