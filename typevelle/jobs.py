@@ -129,6 +129,8 @@ class Batch:
         require(not self.started, "Batch already attempted")
         self.started = True
         locked = []
+        failed = False
+        self.pending_locks = []
         try:
             self.check()
             for kind in ("audio", "subtitle"):
@@ -141,15 +143,22 @@ class Batch:
                         require(self.t.GetIsTrackLocked(kind, lane), "Track lock not confirmed")
             return self._run(titles, render, cancelled)
         except Exception as exc:
+            failed = True
             self.journal.log("stopped", verified=len(self.receipts), error=type(exc).__name__)
             raise
 
         finally:
             for kind, lane in reversed(locked):
-                guard(self.manager, self.ids)
-                require(self.t.SetTrackLock(kind, lane, False) and not self.t.GetIsTrackLocked(kind, lane),
-                        "Check track locks on copy")
-                self.journal.log("restored", kind=kind, lane=lane)
+                try:
+                    guard(self.manager, self.ids)
+                    require(self.t.SetTrackLock(kind, lane, False) and not self.t.GetIsTrackLocked(kind, lane),
+                            "Check track locks on copy")
+                    self.journal.log("restored", kind=kind, lane=lane)
+                except Exception as exc:
+                    self.pending_locks.append((kind,lane))
+                    self.journal.log("restore_pending",kind=kind,lane=lane,error=type(exc).__name__)
+            if self.pending_locks and not failed:
+                raise RuntimeError("Check protected tracks on the review copy")
 
     def _run(self, titles, render, cancelled):
         t = self.t
@@ -194,16 +203,19 @@ class Batch:
             guard(self.manager, self.ids)
             after = inventory(t)
             require(after.pop(uid, None) and after == self.expected, "Collateral edit at staging")
+            guard(self.manager, self.ids)
             require(clip.SetEnd(tail+title.stop-title.start, False, False), "Trim failed")
             guard(self.manager, self.ids)
             require(not any(c.GetStart() < title.stop and c.GetEnd() > title.start
                             for c in t.GetItemListInTrack("video", lane) or []), "Occupied lane")
+            guard(self.manager, self.ids)
             require(clip.SetPosition(dict(trackIndex=lane, startFrame=title.start), False), "Move failed")
             self.expected[uid] = ("video", lane, title.start, title.stop, True)
             guard(self.manager, self.ids)
             require(clip.GetTrackTypeAndIndex()==["video",lane] and clip.GetStart()==title.start
                     and clip.GetEnd()==title.stop and clip.GetDuration()==title.stop-title.start,
                     "Placement mismatch")
+            guard(self.manager, self.ids)
             render(clip, title)
             guard(self.manager, self.ids)
             entry = Owned(*self.ids, uid, lane, fingerprint(clip))

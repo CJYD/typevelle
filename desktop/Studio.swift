@@ -161,6 +161,7 @@ final class Bridge: @unchecked Sendable {
     @Published var side = true
     @Published var inspector = true
     @Published var review = false
+    @Published var showIssue=false
     @Published var confirmArchive=false
     @Published var confirmRemoval=false
     var pendingReceipt:String?
@@ -221,7 +222,7 @@ final class Bridge: @unchecked Sendable {
                 let data = try await Task.detached { try bridge.call(request) }.value
                 let decoder=JSONDecoder()
                 let reply=try decoder.decode(Reply.self,from:data)
-                if let issue=reply.error { status=issue; return }
+                if let issue=reply.error { status=issue;showIssue=generating || op=="remove";return }
                 if op=="inspectRemoval",let receipt=reply.receipt,let detail=reply.message {
                     pendingReceipt=receipt;removalLabel=detail;confirmRemoval=true
                     status="Verified Typevelle clip receipt"

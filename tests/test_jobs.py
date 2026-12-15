@@ -46,3 +46,28 @@ class Jobs(TestCase):
             journal.log("removing",clip="a")
             with self.assertRaises(RuntimeError):
                 find_receipt(folder, ("p","t"), "a")
+
+    def test_interrupted_lock_restoration(self):
+        from typevelle.jobs import Batch
+        from unittest.mock import patch
+        app=Mock()
+        manager=app.GetProjectManager.return_value
+        project=manager.GetCurrentProject.return_value
+        project.GetUniqueId.return_value="p"
+        t=project.GetCurrentTimeline.return_value
+        t.GetUniqueId.return_value="t"
+        t.GetTrackCount.side_effect=lambda kind: int(kind=="audio")
+        t.GetItemListInTrack.return_value=[]
+        t.GetIsTrackLocked.side_effect=[False,True]
+        def interrupted(*args):
+            project.GetUniqueId.return_value="other"
+            raise RuntimeError("original error")
+        with TemporaryDirectory() as d:
+            journal=Journal(Path(d))
+            batch=Batch(app,("p","t"),journal)
+            with patch.object(batch,"_run",side_effect=interrupted):
+                with self.assertRaisesRegex(RuntimeError,"original error"):
+                    batch.run([],None)
+            t.SetTrackLock.assert_called_once_with("audio",1,True)
+            self.assertEqual(batch.pending_locks,[("audio",1)])
+            self.assertIn("restore_pending",journal.path.read_text())

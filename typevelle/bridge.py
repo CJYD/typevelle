@@ -74,10 +74,13 @@ def execute(request):
     if op == "import":
         return dict(cues=[asdict(x) for x in parse(request["text"],request["kind"],d.fps,d.start,d.stop)])
     if op == "reference":
+        before=t.GetCurrentTimecode()
         image = reference(project)
         guard(manager, ids)
-        return dict(image=image, frame=frames(t.GetCurrentTimecode(), d.fps))
+        require(before==t.GetCurrentTimecode(),"Playhead moved. Capture again while stopped.")
+        return dict(image=image, frame=frames(before, d.fps))
     if op == "seek":
+        require(lab,"Seeking is limited to the active lab.")
         f = request["frame"]
         require(type(f) is int and d.start <= f < d.stop, "Outside timeline")
         tc = timecode(f,d.fps,d.drop)
@@ -125,7 +128,10 @@ def execute(request):
     try:
         completed = batch.run(titles,render,cancel)
     except Exception as exc:
-        raise RuntimeError(f"Stopped on copy after {len(batch.receipts)} verified titles. Inspect {name} and {journal.path.name}") from exc
+        n=len(batch.receipts)
+        step=f"Inspect title {n+1} before retrying." if n<len(titles) else "Check final timeline state."
+        locks=" Check locks on "+", ".join(f"{k} {i}" for k,i in batch.pending_locks)+"." if batch.pending_locks else ""
+        raise RuntimeError(f"{name} stopped. Verified {n} of {len(titles)} in review order. {step}{locks} Job {journal.path.name}") from exc
     return dict(message=f"{'Created' if completed else 'Cancelled after'} {len(batch.receipts)} titles on {name}. Refresh to inspect.")
 
 

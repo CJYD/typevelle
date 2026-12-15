@@ -71,7 +71,8 @@ The first unchecked item is the current priority. [Full requirements](docs/SPECI
 ## Additional coverage and distribution gates
 - [x] 77 Recover prior revisions on the same timeline as unapproved drafts and clear stale cache separately
   - Isolated Swift recovery tests rejected a different timeline, removed approvals and preserved unrelated files during archival.
-- [ ] 78 Harden interruption reporting and protect against stale timeline actions
+- [x] 78 Harden interruption reporting and protect against stale timeline actions
+  - Guarded additional writes and seek, report unverified title index and pending locks, preserve failing exception. Simulated project switch passed.
 - [ ] 81 Compare preview CPU with a reference still enabled and disabled
 - [ ] 82 Measure viewer drops, GPU and controlled-cache performance on representative footage
 - [ ] 83 Validate complex retimes, nested timelines, long interviews and alternate installations

@@ -212,7 +212,7 @@ struct Workspace:View {
     var tools:some View {
         HStack {
             SymbolButton("camera","Grab current Resolve frame"){model.run("reference")}.disabled(model.studying)
-            SymbolButton("scope","Seek Resolve to selected title"){model.run("seek")}.disabled(model.studying)
+            SymbolButton("scope","Seek Resolve to selected title"){model.run("seek")}.disabled(model.context?.lab != true)
             Divider().frame(height:16)
             Button("Fit"){model.zoom=1;model.pan = .zero}.buttonStyle(.plain)
             SymbolButton("minus.magnifyingglass","Zoom out"){model.zoom=max(0.25,model.zoom/1.25)}
@@ -288,6 +288,9 @@ struct Workspace:View {
             } message:{
                 Text("\(model.removalLabel). This removes one clip from the active lab timeline. Fusion and placement matched the saved receipt. External effects may be undetectable. Draft undo cannot restore the clip.")
             }
+            .alert("Resolve operation stopped",isPresented:$model.showIssue) {
+                Button("OK",role:.cancel){}
+            } message:{Text(model.status)}
             .tint(Color.steel).sheet(isPresented:$model.review){Review(model:model)}
     }
 }
